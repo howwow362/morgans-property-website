@@ -5,7 +5,7 @@ import { AREA_GUIDES } from "@/data/seed";
 export const metadata = {
   title: "Local Area Guides",
   description:
-    "Morgan's Property covers a 20-mile radius covering Nottinghamshire and Derbyshire. Explore our local area guides.",
+    "A 20-mile radius covering Nottinghamshire and Derbyshire, from Morgan's Property. Explore our local area guides.",
 };
 
 export default function AreasPage() {
@@ -20,7 +20,7 @@ export default function AreasPage() {
             Nottinghamshire &amp; Derbyshire Border Area Guides
           </h1>
           <p className="text-sm sm:text-base text-slate-600 mt-2">
-            We cover a 20-mile radius covering Nottinghamshire and
+            A 20-mile radius covering Nottinghamshire and
             Derbyshire. Explore our local area guides below.
           </p>
         </div>
