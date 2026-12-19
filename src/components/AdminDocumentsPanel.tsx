@@ -15,6 +15,7 @@ import {
   DOC_STAGES,
   DOC_TEMPLATES,
   DocPrefill,
+  DocStageId,
   DocTemplate,
   documentFileName,
   generateDocumentPdf,
@@ -29,6 +30,7 @@ const EMPTY: DocPrefill = {
   staffName: "",
   date: "",
   extraNotes: "",
+  staffRole: "",
 };
 
 function todayISO(): string {
@@ -69,6 +71,8 @@ export function AdminDocumentsPanel({
   const [selectedClient, setSelectedClient] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [stageFilter, setStageFilter] = useState<DocStageId | "all">("all");
+  const [search, setSearch] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -158,8 +162,21 @@ export function AdminDocumentsPanel({
             "Morgan's Property — " +
             template.title +
             (data.propertyAddress ? " (" + data.propertyAddress.split(",")[0].trim() + ")" : "");
-          const body =
-            (data.clientName ? "Dear " + data.clientName + ",\n\n" : "Hello,\n\n") +
+          const isStaff = template.stage === "staff-onboarding";
+          const body = isStaff
+            ? (data.staffName ? "Dear " + data.staffName + ",\n\n" : "Hello,\n\n") +
+              "Please find attached the " +
+              template.title +
+              " from Morgan's Property.\n\nIf you have any questions, please call us on " +
+              (settings.phone || "07523 402437") +
+              ".\n\nKind regards,\nMorgan's Property\n" +
+              (settings.phone || "07523 402437") +
+              "\n" +
+              (settings.domain || "morganssales.co.uk") +
+              "\n\n[Staff: please attach the downloaded PDF \"" +
+              filename +
+              "\" from your Downloads folder before sending.]"
+            : (data.clientName ? "Dear " + data.clientName + ",\n\n" : "Hello,\n\n") +
             "Please find attached your " +
             template.title +
             " from Morgan's Property" +
@@ -177,7 +194,7 @@ export function AdminDocumentsPanel({
             "\" from your Downloads folder before sending.]";
           const mailto =
             "mailto:" +
-            encodeURIComponent(data.clientEmail.trim()) +
+            (isStaff ? "" : encodeURIComponent(data.clientEmail.trim())) +
             "?subject=" +
             encodeURIComponent(subject) +
             "&body=" +
@@ -199,10 +216,16 @@ export function AdminDocumentsPanel({
     }
   };
 
-  const grouped = useMemo(
-    () => DOC_STAGES.map((s) => ({ ...s, docs: DOC_TEMPLATES.filter((t) => t.stage === s.id) })),
-    []
-  );
+  const grouped = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return DOC_STAGES.filter((s) => stageFilter === "all" || s.id === stageFilter).map((s) => ({
+      ...s,
+      docs: DOC_TEMPLATES.filter(
+        (t) => t.stage === s.id && (!q || t.title.toLowerCase().includes(q) || t.description.toLowerCase().includes(q))
+      ),
+    }));
+  }, [stageFilter, search]);
+  const visibleCount = grouped.reduce((n, g) => n + g.docs.length, 0);
 
   const inputCls =
     "w-full h-10 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/20 focus:border-emerald-800 bg-white";
@@ -284,6 +307,10 @@ export function AdminDocumentsPanel({
             <input value={data.staffName} onChange={(e) => set("staffName", e.target.value)} className={inputCls} placeholder="e.g. Steven Morgan" />
           </div>
           <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">Staff Role (for staff onboarding docs)</label>
+            <input value={data.staffRole || ""} onChange={(e) => set("staffRole", e.target.value)} className={inputCls} placeholder="e.g. Sales Negotiator" />
+          </div>
+          <div>
             <label className="block text-xs font-semibold text-slate-700 mb-1">Date</label>
             <input type="date" value={data.date} onChange={(e) => set("date", e.target.value)} className={inputCls} />
           </div>
@@ -307,11 +334,51 @@ export function AdminDocumentsPanel({
         )}
       </div>
 
-      {grouped.map((stage, idx) => (
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-xs space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h3 className="text-sm font-bold text-slate-950">
+            Document Library{" "}
+            <span className="font-medium text-slate-500">
+              ({visibleCount} of {DOC_TEMPLATES.length} templates)
+            </span>
+          </h3>
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search documents…"
+            className="w-full sm:w-64 h-9 px-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-800/20 focus:border-emerald-800 bg-white"
+          />
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {[{ id: "all" as const, label: "All Documents" }, ...DOC_STAGES.map((s) => ({ id: s.id, label: s.label }))].map((f) => {
+            const active = stageFilter === f.id;
+            const count = f.id === "all" ? DOC_TEMPLATES.length : DOC_TEMPLATES.filter((t) => t.stage === f.id).length;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStageFilter(f.id)}
+                className={
+                  "px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition " +
+                  (active
+                    ? "bg-emerald-900 border-emerald-900 text-white"
+                    : "bg-white border-slate-300 text-slate-700 hover:bg-slate-100")
+                }
+              >
+                {f.label} <span className={active ? "text-lime-300" : "text-slate-400"}>({count})</span>
+              </button>
+            );
+          })}
+        </div>
+        {visibleCount === 0 && <p className="text-xs text-slate-500">No documents match your search.</p>}
+      </div>
+
+      {grouped.filter((stage) => stage.docs.length > 0).map((stage) => (
         <div key={stage.id} className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-3">
             <span className="w-8 h-8 rounded-lg bg-emerald-900 text-lime-300 flex items-center justify-center text-sm font-bold">
-              {idx + 1}
+              {DOC_STAGES.findIndex((x) => x.id === stage.id) + 1}
             </span>
             <div>
               <h3 className="text-base font-bold text-slate-950">{stage.label}</h3>
@@ -356,7 +423,7 @@ export function AdminDocumentsPanel({
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 disabled:opacity-60 text-slate-800 text-xs font-semibold cursor-pointer"
                   >
                     <Mail className="w-3.5 h-3.5" />
-                    Email to Client
+                    {doc.stage === "staff-onboarding" ? "Email to Staff" : "Email to Client"}
                   </button>
                 </div>
               </div>

@@ -19,6 +19,8 @@ export interface DocPrefill {
   staffName: string;
   date: string;
   extraNotes: string;
+  /** Staff role / job title, used on Staff Onboarding documents. */
+  staffRole?: string;
 }
 
 export type DocStageId =
@@ -27,7 +29,9 @@ export type DocStageId =
   | "marketing"
   | "offers"
   | "lettings"
-  | "general";
+  | "general"
+  | "client-onboarding"
+  | "staff-onboarding";
 
 export interface DocTemplate {
   id: string;
@@ -43,6 +47,8 @@ export const DOC_STAGES: { id: DocStageId; label: string; blurb: string }[] = [
   { id: "offers", label: "Offers & Sale Progression", blurb: "Offers, memorandum of sale and progression" },
   { id: "lettings", label: "Lettings", blurb: "Landlord instruction, tenancies, deposits, inventory and repairs" },
   { id: "general", label: "General & Referrals", blurb: "Referral and introducer agreements" },
+  { id: "client-onboarding", label: "Client Onboarding", blurb: "Welcome pack, Client Portal guide, onboarding checklist and service timeline" },
+  { id: "staff-onboarding", label: "Staff Onboarding", blurb: "Induction, agreements, commission, confidentiality, Right to Work, safety and conduct" },
 ];
 
 export const DOC_TEMPLATES: DocTemplate[] = [
@@ -421,33 +427,41 @@ class Painter {
     const total = widths.reduce((a, b) => a + b, 0);
     const scale = CONTENT_W / total;
     const ws = widths.map((w) => w * scale);
+    const size = 8.5;
+    const lineH = 10.5;
     const drawHeader = () => {
       this.ensure(rowHeight + 4);
       let x = MARGIN_X;
       this.page.drawRectangle({ x: MARGIN_X, y: this.y - rowHeight, width: CONTENT_W, height: rowHeight, color: EMERALD });
       headers.forEach((h, i) => {
-        this.page.drawText(safe(h), { x: x + 5, y: this.y - rowHeight + 6, size: 8.5, font: this.bold, color: WHITE });
+        this.page.drawText(safe(h), { x: x + 5, y: this.y - rowHeight + 6, size, font: this.bold, color: WHITE });
         x += ws[i];
       });
       this.y -= rowHeight;
     };
     drawHeader();
     rows.forEach((row, r) => {
-      if (this.y - rowHeight < BOTTOM) {
+      // Wrap cell text onto multiple lines instead of cutting it off.
+      const cellLines = ws.map((w, i) => {
+        const text = safe(row[i] ?? "");
+        return text ? wrap(text, this.font, size, w - 10) : [];
+      });
+      const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
+      const h = Math.max(rowHeight, 9 + maxLines * lineH);
+      if (this.y - h < BOTTOM) {
         this.newPage(false);
         drawHeader();
       }
-      if (r % 2 === 1) this.page.drawRectangle({ x: MARGIN_X, y: this.y - rowHeight, width: CONTENT_W, height: rowHeight, color: ROW_ALT });
+      if (r % 2 === 1) this.page.drawRectangle({ x: MARGIN_X, y: this.y - h, width: CONTENT_W, height: h, color: ROW_ALT });
       let x = MARGIN_X;
-      row.forEach((cell, i) => {
-        const w = ws[i] ?? 0;
-        this.page.drawRectangle({ x, y: this.y - rowHeight, width: w, height: rowHeight, borderColor: LINE, borderWidth: 0.5 });
-        let text = safe(cell);
-        while (text.length > 1 && this.font.widthOfTextAtSize(text, 8.5) > w - 10) text = text.slice(0, -1);
-        if (text) this.page.drawText(text, { x: x + 5, y: this.y - rowHeight + 6, size: 8.5, font: this.font, color: INK });
+      ws.forEach((w, i) => {
+        this.page.drawRectangle({ x, y: this.y - h, width: w, height: h, borderColor: LINE, borderWidth: 0.5 });
+        cellLines[i].forEach((line, k) => {
+          this.page.drawText(line, { x: x + 5, y: this.y - h + 6 + (maxLines - 1 - k) * lineH + ((h - (9 + maxLines * lineH)) / 2), size, font: this.font, color: INK });
+        });
         x += w;
       });
-      this.y -= rowHeight;
+      this.y -= h;
     });
     this.y -= 4;
   }
@@ -493,6 +507,18 @@ class Painter {
 
 function headerDetails(p: Painter) {
   const d = p.data;
+  if (p.template.stage === "staff-onboarding") {
+    p.fields(
+      [
+        ["Staff Member", d.staffName],
+        ["Staff Role", d.staffRole || ""],
+        ["Date", formatDateUK(d.date)],
+        ["Prepared by", "Morgan's Property"],
+      ],
+      { columns: 2, labelWidth: 92 }
+    );
+    return;
+  }
   p.fields(
     [
       ["Client / Vendor", d.clientName],
@@ -1490,3 +1516,547 @@ export async function generateDocumentPdf(
   p.finishFooters();
   return doc.save();
 }
+
+// ============================================================================
+// Onboarding packs + documents brought across from the desktop pack (docs 11,
+// 12, 17, 19, 20, 22, 26, 27, 28-38). Appended to the builder map at the end.
+// ============================================================================
+
+const DRAFT_SOLICITOR = "DRAFT FOR SOLICITOR REVIEW BEFORE USE";
+const DRAFT_SOLICITOR_HR = "DRAFT FOR SOLICITOR / HR REVIEW BEFORE USE";
+const AMBER_BG: RGB = rgb(254 / 255, 243 / 255, 199 / 255);
+const AMBER_LINE: RGB = rgb(217 / 255, 119 / 255, 6 / 255);
+const AMBER_INK: RGB = rgb(146 / 255, 64 / 255, 14 / 255);
+const HOURS_TEXT = "Monday to Friday 9am - 5pm, Saturday 9am - 12pm";
+const COVERAGE_TEXT = "20-mile radius covering Nottinghamshire and Derbyshire";
+
+function draftBanner(p: Painter, text: string) {
+  p.ensure(30);
+  p.page.drawRectangle({ x: MARGIN_X, y: p.y - 22, width: CONTENT_W, height: 22, color: AMBER_BG, borderColor: AMBER_LINE, borderWidth: 1 });
+  const w = p.bold.widthOfTextAtSize(text, 10.5);
+  p.page.drawText(text, { x: MARGIN_X + (CONTENT_W - w) / 2, y: p.y - 15, size: 10.5, font: p.bold, color: AMBER_INK });
+  p.y -= 30;
+}
+
+function bullets(p: Painter, items: string[]) {
+  for (const item of items) p.paragraph("-  " + item);
+}
+
+function blankRows(n: number, cols: number): string[][] {
+  return Array.from({ length: n }, () => Array.from({ length: cols }, () => ""));
+}
+
+function checklist(p: Painter, title: string, items: string[]) {
+  p.section(title);
+  p.table(["Item", "Done", "Date", "Staff initials", "Notes"], [4.6, 0.6, 1, 1, 2], items.map((i) => [i, "[ ]", "", "", ""]), 20);
+}
+
+const extraTemplates: DocTemplate[] = [
+  { id: "gdpr-privacy-consent", stage: "instruction", title: "GDPR Privacy Notice & Consent Form", description: "Privacy notice (data collected, lawful basis, sharing, retention, rights) plus client marketing consent and preferences. Desktop doc 11." },
+  { id: "complaints-redress", stage: "instruction", title: "Complaints & Redress Procedure", description: "How to complain, response timescales, independent redress scheme details and internal complaint record. Desktop doc 12." },
+  { id: "landlord-terms-of-business", stage: "lettings", title: "Landlord Terms of Business (Draft for Solicitor Review)", description: "Let Only / Rent Collection / Full Management service levels, fees, landlord obligations, client money and termination. Desktop doc 17." },
+  { id: "tenant-application-referencing", stage: "lettings", title: "Tenant Application & Referencing Form", description: "Applicant details, employment and income, occupiers, guarantor, documents provided, declaration and office referencing outcome. Desktop doc 19." },
+  { id: "holding-deposit-agreement", stage: "lettings", title: "Holding Deposit Agreement", description: "Tenant Fees Act 2019 compliant holding deposit record: one week's rent cap, 15-day deadline, refund and retention rules. Desktop doc 20." },
+  { id: "mid-term-inspection-report", stage: "lettings", title: "Mid-Term Property Inspection Report", description: "Room-by-room condition ratings, tenancy compliance checks, maintenance issues and meter readings. Desktop doc 22." },
+  { id: "rent-arrears-escalation-log", stage: "lettings", title: "Rent Arrears & Notice Escalation Log", description: "Six-stage arrears escalation, arrears ledger, contact log and notices served. Desktop doc 26." },
+  { id: "end-of-tenancy-checkout", stage: "lettings", title: "End of Tenancy Check-Out & Deposit Deduction Schedule", description: "Key return, meter readings, check-out condition, proposed deposit deductions and dispute / release record. Desktop doc 27." },
+  { id: "client-welcome-onboarding-pack", stage: "client-onboarding", title: "Client Welcome Letter & Onboarding Pack", description: "Welcome letter with key contacts, opening hours, coverage, next steps for sellers, landlords and tenants, and our service standards." },
+  { id: "client-portal-login-guide", stage: "client-onboarding", title: "Client Portal Login & Dashboard Guide", description: "Step-by-step guide to logging in at morganssales.co.uk/dashboard with email + PIN, and using progress, documents, viewings and offers." },
+  { id: "client-onboarding-master-checklist", stage: "client-onboarding", title: "Client Onboarding Master Checklist", description: "Staff and client sign-off checklist: ID/AML, proof of ownership / Right to Rent, GDPR consent, terms signed, keys, EPC/safety certs, portal and launch." },
+  { id: "client-communication-timeline", stage: "client-onboarding", title: "Client Communication & Service Timeline", description: "Stage-by-stage timeline from valuation through onboarding, marketing, viewings/offers, conveyancing or move-in, to completion." },
+  { id: "staff-welcome-induction-checklist", stage: "staff-onboarding", title: "Staff Welcome & Induction Checklist", description: "Day 1, Week 1 and Month 1 induction: systems access, /admin security and auto-logout, keys, viewing protocols, dress code and compliance training." },
+  { id: "staff-employment-agreement", stage: "staff-onboarding", title: "Employment & Self-Employed Negotiator Agreement (Draft for Solicitor / HR Review)", description: "DRAFT FOR SOLICITOR / HR REVIEW BEFORE USE. Role, hours, probation, duties, pay, expenses, notice, with employed vs self-employed options." },
+  { id: "staff-commission-schedule", stage: "staff-onboarding", title: "Staff Commission & Fee Split Schedule (Draft for Solicitor / HR Review)", description: "DRAFT FOR SOLICITOR / HR REVIEW BEFORE USE. Listing, sales and lettings commission tiers, payment triggers, clawback and payment dates." },
+  { id: "staff-confidentiality-nda-gdpr", stage: "staff-onboarding", title: "Staff Confidentiality, NDA & GDPR Data Protection Policy (Draft for Solicitor / HR Review)", description: "DRAFT FOR SOLICITOR / HR REVIEW BEFORE USE. Client data protection, CRM//admin password security, no personal-device storage, post-engagement confidentiality." },
+  { id: "staff-right-to-work-dbs-starter", stage: "staff-onboarding", title: "Right to Work, DBS & Staff Starter Form", description: "UK Right to Work check log, DBS record, emergency contacts, bank/payroll details, driving licence and business car insurance checks." },
+  { id: "staff-lone-working-viewing-safety", stage: "staff-onboarding", title: "Lone Working & Property Viewing Safety Policy", description: "Mandatory viewing safety protocol: pre-qualifying viewers, check-in/check-out buddy system, emergency code word, key-holding and incident reporting." },
+  { id: "staff-code-of-conduct-handbook", stage: "staff-onboarding", title: "Staff Code of Conduct & Office Handbook Summary", description: "Professional standards, redress compliance, AML red-flag reporting, social media and branding rules, disciplinary and grievance overview." },
+];
+
+for (const t of extraTemplates) DOC_TEMPLATES.push(t);
+
+const extraBuilders: Record<string, Builder> = {
+  "gdpr-privacy-consent": (p) => {
+    const d = p.data;
+    p.section("1. Who We Are");
+    p.paragraph("Morgan's Property, Independent Estate & Letting Agents in Selston & Nottinghamshire, is the controller of the personal data described in this notice. Contact: 07523 402437 - stevenmorgan2024@outlook.com - morganssales.co.uk.");
+    p.section("2. What Data We Collect");
+    bullets(p, [
+      "Contact details: name, address, telephone number and email address.",
+      "Property details, viewing records, offers, and sales or lettings progression information.",
+      "Identity and anti-money-laundering documents, and Right to Rent documents where applicable.",
+      "Financial information relevant to buying, selling or renting, such as mortgage status or referencing results.",
+      "Records of correspondence, calls and enquiries.",
+    ]);
+    p.section("3. Why We Use It and Our Lawful Basis");
+    p.table(["Purpose", "Lawful basis"], [3, 2], [
+      ["Providing estate agency or letting services you request", "Contract / steps before a contract"],
+      ["Identity, AML and Right to Rent checks", "Legal obligation"],
+      ["Keeping records for tax, accounting and compliance", "Legal obligation"],
+      ["Sending property alerts and marketing", "Consent (you can withdraw at any time)"],
+      ["Preventing fraud and protecting our business", "Legitimate interests"],
+    ]);
+    p.section("4. Who We Share It With");
+    p.paragraph("We may share data, only where necessary, with: the other party to a transaction (e.g. buyer, seller, landlord or tenant), solicitors and conveyancers, mortgage brokers, referencing providers, deposit protection schemes, contractors, property portals and IT service providers, and regulators or law enforcement where required by law. We do not sell your personal data.");
+    p.section("5. How Long We Keep It");
+    p.paragraph("We keep personal data only as long as needed for the purpose collected, and as long as required by law. Anti-money-laundering records are normally kept for five years after the relationship ends.");
+    p.section("6. Your Rights");
+    p.paragraph("You have the right to access your data, have it corrected or erased, restrict or object to processing, and data portability. You can complain to the Information Commissioner's Office (ICO) at ico.org.uk.");
+    p.section("7. Consent & Preferences");
+    p.fields([["Full name", d.clientName], ["Email", d.clientEmail], ["Telephone", ""], ["Property address", d.propertyAddress]], { columns: 2, labelWidth: 92 });
+    p.checkboxes([
+      "I have read and understood this privacy notice.",
+      "I agree to receive property alerts matching my requirements by email.",
+      "I agree to receive property alerts and updates by SMS / WhatsApp.",
+      "I agree to receive news and marketing from Morgan's Property.",
+      "I agree to my details being shared with selected partners (e.g. mortgage broker or conveyancer) where I request their services.",
+    ], { columns: 1 });
+    p.paragraph("You can change your preferences or withdraw consent at any time by contacting us.", { color: MUTED });
+    p.section("Signatures");
+    p.signatures(["Client", "Morgan's Property"]);
+  },
+
+  "complaints-redress": (p) => {
+    const d = p.data;
+    p.section("1. Our Commitment");
+    p.paragraph("Morgan's Property aims to provide a professional, honest and helpful service. If something goes wrong, we want to know so we can put it right. This procedure explains how to complain and what will happen next.");
+    p.section("2. How to Make a Complaint");
+    p.paragraph("Please put your complaint in writing, including your name, contact details, the property concerned, what happened and what you would like us to do to resolve it. Send it to:");
+    bullets(p, ["Email: " + (p.settings.email || "stevenmorgan2024@outlook.com"), "Telephone: " + (p.settings.phone || "07523 402437") + " (" + (p.settings.officeHours || HOURS_TEXT) + ")", "Website: " + (p.settings.domain || "morganssales.co.uk")]);
+    p.section("3. What Happens Next");
+    p.table(["Step", "What we will do", "Timescale"], [0.5, 4.5, 2.5], [
+      ["1", "Acknowledge your complaint in writing", "Within 3 working days"],
+      ["2", "Investigate, review records and contact you if we need more information", "As soon as possible"],
+      ["3", "Send our written final response, including our decision and any offer to put things right", "Within 15 working days (we will tell you if more time is needed)"],
+      ["4", "If you remain unhappy, explain how to refer the complaint to independent redress", "With our final response"],
+    ], 24);
+    p.section("4. Independent Redress");
+    p.paragraph("Estate and letting agents in England must belong to a government-approved redress scheme. If you are not satisfied with our final response, or we have not resolved your complaint within 8 weeks, you may refer it to the redress scheme of which Morgan's Property is a member. Membership details are available on request.");
+    p.fields([["Redress scheme", ""], ["Membership number", ""]]);
+    p.section("5. Complaint Record");
+    p.fields([["Complainant name", d.clientName], ["Date received", formatDateUK(d.date)], ["Complainant email / phone", d.clientEmail], ["Received by", d.staffName], ["Property address", d.propertyAddress], ["Complaint reference", ""]], { columns: 2, labelWidth: 100 });
+    p.paragraph("Summary of complaint:", { bold: true }); p.lines(3);
+    p.paragraph("Investigation notes:", { bold: true }); p.lines(3);
+    p.paragraph("Outcome and action taken:", { bold: true }); p.lines(3, d.extraNotes);
+    p.fields([["Date acknowledged", ""], ["Date of final response", ""], ["Referred to redress? (Y/N)", ""], ["Date closed", ""]], { columns: 2, labelWidth: 110 });
+    p.section("Signatures");
+    p.signatures(["Complaints handler (Morgan's Property)", "Complainant (optional)"]);
+  },
+
+  "landlord-terms-of-business": (p) => {
+    const d = p.data;
+    draftBanner(p, DRAFT_SOLICITOR);
+    p.paragraph("These terms set out the services Morgan's Property will provide to the Landlord and the fees payable. Please tick the service level required. Fees are shown exclusive of VAT unless stated; VAT will be added where applicable.");
+    p.section("1. Parties");
+    p.fields([["Landlord name(s)", d.clientName], ["Landlord telephone", ""], ["Landlord address", ""], ["Landlord email", d.clientEmail], ["Property to be let", d.propertyAddress], ["Date", formatDateUK(d.date)]], { columns: 2, labelWidth: 92 });
+    p.section("2. Service Level");
+    p.checkboxes([
+      "Let Only - marketing, referencing, Right to Rent checks, tenancy agreement preparation and check-in. Landlord manages the tenancy thereafter.",
+      "Rent Collection - Let Only services plus rent collection, arrears chasing, statements and deposit registration.",
+      "Full Management - Rent Collection plus day-to-day management, inspections, maintenance coordination, renewals and check-out.",
+    ], { columns: 1 });
+    p.section("3. Fees");
+    p.table(["Service", "Fee", "VAT", "When payable"], [2.6, 1.6, 0.8, 2.4], [
+      ["Let Only", "£ / %", "", "On tenancy start"],
+      ["Rent Collection", "% of rent", "", "Monthly from rent collected"],
+      ["Full Management", "% of rent", "", "Monthly from rent collected"],
+      ["Tenancy renewal / continuation", "£", "", "On renewal"],
+      ["Inventory / check-in / check-out", "£", "", "As incurred"],
+      ["Additional services (state)", "£", "", ""],
+    ]);
+    p.paragraph("Only fees permitted by law will be charged to tenants. No fees prohibited by the Tenant Fees Act 2019 will be charged to tenants.", { color: MUTED });
+    p.section("4. Let Only - Agent's Services");
+    bullets(p, ["Rental valuation and marketing advice; photography and advertising on property portals.", "Conducting viewings, referencing applicants and carrying out Right to Rent checks.", "Preparing the tenancy agreement, arranging signing, registering the deposit and completing the inventory / check-in."]);
+    p.section("5. Rent Collection - Additional Services");
+    bullets(p, ["Collecting rent and paying it to the Landlord (less fees) with a statement.", "Chasing arrears in line with the arrears escalation procedure and keeping the Landlord informed."]);
+    p.section("6. Full Management - Additional Services");
+    bullets(p, ["Arranging repairs and maintenance with approved contractors, within an agreed spending limit.", "Periodic property inspections and reports.", "Dealing with tenant queries, renewals, check-out and deposit release proposals."]);
+    p.fields([["Maintenance spend limit without approval (£)", ""], ["Preferred contractor(s)", ""]]);
+    p.section("7. Landlord's Obligations");
+    bullets(p, [
+      "To confirm ownership or authority to let, including any mortgage lender or freeholder consent and buildings insurance that permits letting.",
+      "To comply with all legal requirements, including gas safety, electrical safety (EICR), EPC, smoke and carbon monoxide alarms, deposit protection, Right to Rent, and licensing where required.",
+      "To provide identity documents for anti-money-laundering checks and to declare whether they are a non-resident landlord for tax purposes.",
+      "To indemnify the Agent against claims arising from the Landlord's failure to meet their obligations, except where caused by the Agent's negligence.",
+    ]);
+    p.section("8. Client Money");
+    p.paragraph("Any client money held by the Agent will be held in a designated client account and handled in line with applicable client money protection requirements. The Agent's client money protection membership details are available on request.");
+    p.section("9. Termination");
+    p.fields([["Minimum term", ""], ["Notice period (Landlord)", ""], ["Notice period (Agent)", ""], ["Termination fees (if any)", ""]], { columns: 2, labelWidth: 110 });
+    p.section("10. Complaints & Governing Law");
+    p.paragraph("Complaints should be made in writing under the Morgan's Property Complaints & Redress Procedure. These terms are governed by the law of England and Wales.");
+    notes(p);
+    p.section("Signatures");
+    p.signatures(["Landlord", "Landlord 2 (if applicable)", "Morgan's Property"]);
+  },
+
+  "tenant-application-referencing": (p) => {
+    const d = p.data;
+    p.paragraph("Please complete all sections. Information will be used for referencing and Right to Rent checks only, in line with our privacy notice.");
+    p.section("1. Property Applied For");
+    p.fields([["Property address", d.propertyAddress], ["Monthly rent (£)", formatPrice(d.price)], ["Proposed start date", ""], ["Term (months)", ""]], { columns: 2, labelWidth: 92 });
+    p.section("2. Applicant Details");
+    p.fields([["Full name", d.clientName], ["Date of birth", ""], ["Telephone", ""], ["Email", d.clientEmail], ["Nationality", ""], ["National Insurance number", ""], ["Current address", ""], ["Time at current address", ""], ["Current landlord / agent", ""], ["Landlord telephone", ""], ["Reason for moving", ""], ["Smoker? (Y/N)", ""], ["Previous address (if less than 3 years)", ""], ["Pets? (Y/N - details)", ""], ["Number of occupants (adults / children)", ""], ["Adverse credit history? (Y/N)", ""]], { columns: 2, labelWidth: 100 });
+    p.section("3. Employment & Income");
+    p.fields([["Employment status", ""], ["Employer name", ""], ["Job title", ""], ["Start date", ""], ["Gross annual income (£)", ""], ["Employer contact", ""], ["Other income (benefits / pension)", ""], ["Student? (university / course)", ""]], { columns: 2, labelWidth: 100 });
+    p.section("4. Other Occupiers (18+)");
+    p.table(["Full name", "Date of birth", "Relationship", "Employment", "Income (£)"], [2.4, 1.2, 1.4, 1.6, 1.2], blankRows(3, 5));
+    p.section("5. Guarantor (if required)");
+    p.fields([["Guarantor full name", ""], ["Relationship to applicant", ""], ["Guarantor address", ""], ["Guarantor telephone / email", ""], ["Guarantor employment", ""], ["Guarantor annual income (£)", ""]], { columns: 2, labelWidth: 100 });
+    p.section("6. Documents Provided");
+    p.checkboxes(["Photo ID", "Proof of address", "Right to Rent document / share code", "Last 3 months' payslips", "Employment contract", "Bank statements", "Previous landlord reference", "Guarantor documents"], { columns: 2 });
+    p.section("7. Declaration & Consent");
+    p.paragraph("I confirm that the information given is true and complete. I consent to Morgan's Property and its referencing providers contacting my employer, landlord, bank and other referees, and carrying out credit and identity checks. I understand that providing false information may result in the application being declined or the tenancy being ended where the law allows.");
+    p.signatures(["Applicant 1", "Applicant 2", "Guarantor"]);
+    p.section("8. Office Use - Referencing Outcome");
+    p.fields([["Referencing provider", ""], ["Reference result", ""], ["Affordability check", ""], ["Right to Rent checked", ""], ["Holding deposit received", ""], ["Decision", ""]], { columns: 2, labelWidth: 100 });
+  },
+
+  "holding-deposit-agreement": (p) => {
+    const d = p.data;
+    p.paragraph("This agreement records the holding deposit paid to reserve the property while referencing is carried out. It is intended to comply with the Tenant Fees Act 2019.");
+    p.section("1. Parties & Property");
+    p.fields([["Applicant / tenant name(s)", d.clientName], ["Applicant telephone / email", d.clientEmail], ["Landlord name(s)", ""], ["Property address", d.propertyAddress], ["Proposed tenancy start", ""], ["Proposed term", ""]], { columns: 2, labelWidth: 100 });
+    p.section("2. Holding Deposit & Rent");
+    p.fields([["Monthly rent (£)", formatPrice(d.price)], ["Weekly rent (monthly x 12 / 52) (£)", ""], ["Holding deposit paid (£)", ""], ["Maximum permitted (1 week's rent) (£)", ""], ["Date holding deposit received", formatDateUK(d.date)], ["Payment method", ""], ["Deadline for agreement (15 days unless agreed otherwise)", ""], ["Agreed extended deadline (if any)", ""]], { columns: 2, labelWidth: 110 });
+    p.paragraph("Cap: The holding deposit must not exceed one week's rent. Deadline: The deadline for agreement is 15 days from receipt of the holding deposit, unless a different deadline is agreed in writing.", { color: MUTED });
+    p.section("3. What Happens to the Holding Deposit");
+    bullets(p, ["If the tenancy goes ahead, the holding deposit will be refunded or applied towards the first rent payment or the tenancy deposit, as agreed.", "The holding deposit must be refunded within 7 days if the Landlord decides not to enter into the tenancy, or if the parties fail to enter into the tenancy by the deadline for agreement (unless an exception below applies)."]);
+    p.section("4. When the Holding Deposit May Be Retained");
+    p.paragraph("The holding deposit may be retained only where the law permits, including where:");
+    bullets(p, ["the applicant provides false or misleading information that reasonably affects the decision to grant the tenancy;", "the applicant fails a Right to Rent check (and the Landlord or Agent did not know, and could not reasonably have known, this beforehand);", "the applicant withdraws from the proposed tenancy; or", "the applicant fails to take all reasonable steps to enter into the tenancy by the deadline."]);
+    p.paragraph("If the holding deposit is retained, the applicant will be given written reasons within 7 days of the decision.");
+    p.section("5. Conditions of the Offer");
+    p.checkboxes(["Satisfactory references", "Right to Rent checks passed", "Guarantor (if required) approved", "Tenancy agreement signed by all parties", "First month's rent paid", "Tenancy deposit paid"], { columns: 2 });
+    notes(p);
+    p.section("Signatures");
+    p.signatures(["Applicant / Tenant", "Morgan's Property (for the Landlord)", "Landlord (if applicable)"]);
+  },
+
+  "mid-term-inspection-report": (p) => {
+    const d = p.data;
+    p.fields([["Property address", d.propertyAddress], ["Inspection date & time", formatDateUK(d.date)], ["Tenant(s)", d.buyerDetails], ["Inspected by", d.staffName], ["Landlord", d.clientName], ["Notice given to tenant (date)", ""]], { columns: 2, labelWidth: 100 });
+    p.checkboxes(["Routine inspection", "Follow-up inspection", "Tenant present", "Tenant absent - keys used with consent"], { columns: 2 });
+    p.section("1. Room-by-Room Condition");
+    p.table(["Item", "Excellent", "Good", "Fair", "Poor", "Comments / issues"], [2.2, 0.9, 0.7, 0.6, 0.6, 3], ["Exterior / front", "Entrance / hallway", "Lounge", "Kitchen", "Utility", "Bathroom / WC", "Bedroom 1", "Bedroom 2", "Bedroom 3", "Garden / rear", "Garage / parking"].map((r) => [r, "[ ]", "[ ]", "[ ]", "[ ]", ""]), 19);
+    p.section("2. Tenancy Compliance Checks");
+    p.table(["Check", "Yes", "No", "N/A", "Notes"], [4.2, 0.5, 0.5, 0.5, 2.5], ["Property clean and tidy", "No signs of damp, condensation or mould", "Ventilation / extractor fans used", "Smoke alarms working (tested)", "CO alarm working (tested)", "No unauthorised occupants or subletting", "No evidence of smoking / vaping indoors", "No unauthorised pets", "No unauthorised alterations", "Garden maintained", "Rubbish / bins managed", "Rent account up to date"].map((r) => [r, "[ ]", "[ ]", "[ ]", ""]), 19);
+    p.section("3. Maintenance Issues Identified");
+    p.table(["Issue", "Location", "Priority (urgent / routine)", "Action / contractor", "Reported to landlord"], [2, 1.4, 1.6, 2, 1.5], blankRows(4, 5), 22);
+    p.section("4. Meter Readings");
+    p.fields([["Electricity", ""], ["Gas", ""], ["Water", ""], ["Date read", ""]], { columns: 2, labelWidth: 80 });
+    p.paragraph("General comments and recommendations:", { bold: true });
+    p.lines(3, d.extraNotes);
+    p.fields([["Next inspection due", ""], ["Report sent to landlord (date)", ""]], { columns: 2, labelWidth: 120 });
+    p.section("Signatures");
+    p.signatures(["Inspector (Morgan's Property)", "Tenant (optional)"]);
+  },
+
+  "rent-arrears-escalation-log": (p) => {
+    const d = p.data;
+    p.fields([["Property address", d.propertyAddress], ["Tenant(s)", d.buyerDetails], ["Landlord", d.clientName], ["Monthly rent (£)", formatPrice(d.price)], ["Rent due day", ""], ["Managed by", d.staffName]], { columns: 2, labelWidth: 92 });
+    p.section("1. Escalation Procedure");
+    p.table(["Stage", "Trigger", "Action", "Done", "Date"], [0.5, 1.8, 4.2, 0.5, 1], [
+      ["1", "Rent 1-3 days late", "Friendly reminder by phone / SMS / email", "[ ]", ""],
+      ["2", "Rent 7 days late", "Written reminder; check for payment issues; notify landlord", "[ ]", ""],
+      ["3", "Rent 14 days late", "Formal arrears letter; late payment interest may apply (3% above base rate, as permitted)", "[ ]", ""],
+      ["4", "One month's rent overdue", "Contact guarantor (if any); discuss repayment plan; landlord decision", "[ ]", ""],
+      ["5", "Two months' rent overdue", "Final warning letter; seek legal advice on possession grounds", "[ ]", ""],
+      ["6", "Continued arrears", "Serve statutory notice / start possession process on solicitor's advice", "[ ]", ""],
+    ], 24);
+    p.section("2. Arrears Ledger");
+    p.table(["Date due", "Rent due (£)", "Amount paid (£)", "Date paid", "Balance outstanding (£)", "Notes"], [1, 1, 1.2, 1, 1.6, 2], blankRows(6, 6));
+    p.section("3. Contact & Action Log");
+    p.table(["Date", "Method", "Contacted (tenant / guarantor / landlord)", "Summary / outcome", "Next step"], [1, 1, 2.4, 2.4, 1.6], blankRows(5, 5), 22);
+    p.section("4. Notices Served");
+    p.table(["Notice type", "Date served", "Method of service", "Expiry date", "Served by"], [2, 1.2, 1.8, 1.2, 1.4], blankRows(3, 5));
+    p.paragraph("Possession notices and proceedings must follow the law in force at the time. Seek advice from a solicitor before serving any notice.", { color: MUTED });
+    notes(p);
+    p.section("Signatures");
+    p.signatures(["Morgan's Property", "Landlord (acknowledged)"]);
+  },
+
+  "end-of-tenancy-checkout": (p) => {
+    const d = p.data;
+    p.fields([["Property address", d.propertyAddress], ["Check-out date", formatDateUK(d.date)], ["Tenant(s)", d.buyerDetails], ["Landlord", d.clientName], ["Tenancy end date", ""], ["Inspected by", d.staffName], ["Deposit held (£)", ""], ["Deposit scheme / ID", ""]], { columns: 2, labelWidth: 92 });
+    p.section("1. Return of Keys & Meter Readings");
+    p.fields([["Keys returned (list / number)", ""], ["All keys returned? (Y/N)", ""], ["Electricity reading", ""], ["Gas reading", ""], ["Water reading", ""], ["Forwarding address received? (Y/N)", ""]], { columns: 2, labelWidth: 110 });
+    p.section("2. Check-Out Condition");
+    p.table(["Area", "Condition at check-in", "Condition at check-out", "Action required", "Estimated cost (£)"], [1.8, 1.8, 1.8, 1.8, 1.3], ["Entrance / hallway", "Lounge", "Kitchen", "Bathroom / WC", "Bedroom 1", "Bedroom 2", "Bedroom 3", "Garden / exterior", "Cleanliness (overall)", "Rubbish clearance"].map((r) => [r, "", "", "", ""]), 20);
+    p.section("3. Proposed Deposit Deductions");
+    p.table(["Item / reason", "Check-in reference", "Evidence (photos / invoice)", "Amount (£)"], [2.2, 2, 2.6, 1.2], ["Rent arrears", "Cleaning", "Damage / dilapidations", "Missing items", "Gardening", "Rubbish removal", "Replacement keys / locks", "Other"].map((r) => [r, "", "", ""]), 20);
+    p.fields([["Total proposed deductions (£)", ""], ["Deposit to be returned to tenant (£)", ""], ["Tenant agrees? (Y/N)", ""], ["Date proposed to tenant", ""]], { columns: 2, labelWidth: 120 });
+    p.section("4. Dispute & Release");
+    p.checkboxes(["Tenant agrees deductions", "Tenant disputes - negotiation", "Referred to scheme dispute resolution (ADR)", "Deposit released"], { columns: 2 });
+    p.fields([["Date deposit released", ""], ["Amount released to tenant (£)", ""], ["Amount paid to landlord (£)", ""], ["Closed by", ""]], { columns: 2, labelWidth: 120 });
+    notes(p);
+    p.section("Signatures");
+    p.signatures(["Morgan's Property", "Tenant", "Landlord"]);
+  },
+
+  "client-welcome-onboarding-pack": (p) => {
+    const d = p.data;
+    p.fields([["Client name(s)", d.clientName], ["Date", formatDateUK(d.date)], ["Property address", d.propertyAddress], ["Your contact at Morgan's Property", d.staffName]], { columns: 2, labelWidth: 100 });
+    p.paragraph(d.clientName ? "Dear " + d.clientName + "," : "Dear __________________________,");
+    p.paragraph("Welcome to Morgan's Property, and thank you for choosing us. Whether you are selling, letting or renting, our aim is to make the whole process clear, straightforward and as stress-free as possible. This pack explains who to contact, what happens next, and the service standards you can expect from us.");
+    p.section("1. How to Contact Us");
+    p.fields([["Telephone", p.settings.phone || "07523 402437"], ["Email", p.settings.email || "stevenmorgan2024@outlook.com"], ["Website", p.settings.domain || "morganssales.co.uk"], ["Client Portal", "morganssales.co.uk/dashboard"], ["Opening hours", p.settings.officeHours || HOURS_TEXT], ["Coverage", COVERAGE_TEXT]]);
+    p.paragraph("We are an independent estate and letting agency serving " + COVERAGE_TEXT + ".");
+    p.section("2. What Happens Next - Sellers");
+    bullets(p, ["Instruction: we confirm your agreed terms in our Seller Instruction & Sole Agency Agreement and carry out the required identity and anti-money-laundering checks.", "Marketing pack: we arrange professional photos, a floorplan and sales particulars, and ask you to approve them before launch.", "Launch: your property goes live on the major property portals and our website, and matched buyers are contacted.", "Viewings & offers: we accompany viewings, gather feedback and present every offer to you in writing.", "Sale agreed to completion: we issue the Memorandum of Sale, chase solicitors and the chain, and keep you updated until completion and key handover."]);
+    p.section("3. What Happens Next - Landlords");
+    bullets(p, ["Instruction: we confirm the service level (Let Only, Rent Collection or Full Management) in our Landlord Terms of Business and complete identity checks.", "Compliance: we check the EPC, gas safety record, EICR, smoke and carbon monoxide alarms and any licensing requirements before marketing.", "Marketing & applicants: we advertise, conduct viewings, reference applicants and complete Right to Rent checks.", "Tenancy start: holding deposit, tenancy agreement, deposit protection, inventory and check-in.", "During the tenancy: rent collection, inspections and maintenance coordination (depending on service level)."]);
+    p.section("4. What Happens Next - Tenants");
+    bullets(p, ["Application: complete the Tenant Application & Referencing Form and provide ID and Right to Rent documents.", "Holding deposit: a holding deposit of no more than one week's rent reserves the property while referencing is completed.", "Referencing: employment, income, credit and landlord references are checked.", "Move-in: sign the tenancy agreement, pay the first month's rent and tenancy deposit, receive the inventory, How to Rent guide, EPC, gas safety record and deposit protection prescribed information."]);
+    p.section("5. Our Service Standards");
+    p.table(["Our promise", "What it means for you"], [1.6, 4], [
+      ["Fast responses", "We aim to respond to calls, emails and messages the same working day."],
+      ["Regular updates", "Proactive progress updates at each stage, even when there is no news."],
+      ["Honest advice", "Clear, realistic advice on price, marketing and offers."],
+      ["Every offer presented", "All offers are passed to you promptly and in writing."],
+      ["Your data protected", "Personal data is handled in line with UK GDPR and our privacy notice."],
+      ["Complaints handled fairly", "Any concern is dealt with under our Complaints & Redress Procedure."],
+    ], 22);
+    p.section("6. Documents in Your Onboarding Pack");
+    p.checkboxes(["Client Welcome Letter & Onboarding Pack (this document)", "Client Portal Login & Dashboard Guide", "Client Onboarding Master Checklist", "Client Communication & Service Timeline", "GDPR Privacy Notice & Consent Form", "Complaints & Redress Procedure"], { columns: 2 });
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.paragraph("If you have any questions at any time, please call us on 07523 402437 or email stevenmorgan2024@outlook.com. We look forward to working with you.");
+    p.paragraph("Kind regards,");
+    p.paragraph("Morgan's Property", { bold: true });
+  },
+
+  "client-portal-login-guide": (p) => {
+    const d = p.data;
+    p.fields([["Client name", d.clientName], ["Login email", d.clientEmail], ["Portal address", "morganssales.co.uk/dashboard"], ["Date issued", formatDateUK(d.date)]], { columns: 2, labelWidth: 80 });
+    p.paragraph("Your PIN is sent to you separately and privately. Never share your PIN with anyone.", { bold: true, color: EMERALD });
+    p.section("1. Before You Start");
+    bullets(p, ["You will need the email address you gave Morgan's Property and your personal Access PIN.", "If you do not have your login details yet, contact us on 07523 402437 or stevenmorgan2024@outlook.com and we will set up your portal access.", "The portal works on a computer, tablet or phone using any modern web browser."]);
+    p.section("2. Logging In - Step by Step");
+    p.table(["Step", "What to do"], [0.5, 7], [
+      ["1", "Open your web browser and go to https://morganssales.co.uk/dashboard"],
+      ["2", "On the Client Portal Login screen, enter your Client Email."],
+      ["3", "Enter your Access PIN in the PIN box."],
+      ["4", "Select Sign in. Your personal dashboard will open."],
+      ["5", "If you see an error, check the email and PIN carefully and try again, or contact us to reset it."],
+    ], 22);
+    p.section("3. What You Can See on Your Dashboard");
+    p.table(["Area", "What it shows"], [1.6, 4], [
+      ["Your property", "Your listing details, price and a link to view the live listing on our website."],
+      ["Marketing stats", "Live interest in your property, such as listing views and enquiries."],
+      ["Sale Progression Tracker", "Where your sale or letting is up to, with completed and upcoming stages."],
+      ["Viewings & feedback", "Upcoming and past viewings, and feedback from buyers or applicants."],
+      ["Offers", "Offers received and their current status."],
+      ["Documents", "Documents we have placed on file for you, which you can view online."],
+    ], 22);
+    p.section("4. Contacting the Team");
+    p.paragraph("For anything you see on the portal, or if something looks out of date, contact your Morgan's Property contact:");
+    p.fields([["Telephone", p.settings.phone || "07523 402437"], ["Email", p.settings.email || "stevenmorgan2024@outlook.com"], ["Opening hours", p.settings.officeHours || HOURS_TEXT], ["Your contact", d.staffName]], { columns: 2, labelWidth: 80 });
+    p.section("5. Keeping Your Account Secure");
+    p.checkboxes(["Keep your PIN private and do not write it where others can see it", "Do not share your login with buyers, tenants or third parties", "Log out when using a shared or public computer", "Tell us straight away if you think someone else has accessed your account", "Check that the web address starts with https://morganssales.co.uk"], { columns: 1 });
+    p.section("6. Signing Out");
+    p.paragraph("When you have finished, use the Sign out option on the dashboard. Your session will also end when you close the browser.");
+    p.paragraph("Sample / demo portal data shown on the website is for illustration only and is not real client information.", { color: MUTED });
+  },
+
+  "client-onboarding-master-checklist": (p) => {
+    const d = p.data;
+    p.fields([["Client name(s)", d.clientName], ["Client type (Seller / Landlord / Tenant)", ""], ["Property address", d.propertyAddress], ["Staff member", d.staffName], ["Instruction / application date", formatDateUK(d.date)], ["Target marketing launch", ""]], { columns: 2, labelWidth: 105 });
+    checklist(p, "1. Identity, AML & Compliance", ["Photo ID received and copy certified / dated", "Proof of address (dated within 3 months)", "AML check completed and risk assessed", "Proof of ownership (seller / landlord) - Land Registry or title", "Right to Rent check completed (tenants / occupiers)", "Source of funds noted (where applicable)", "PEP / sanctions check (where applicable)"]);
+    checklist(p, "2. Agreements & Consent", ["GDPR Privacy Notice & Consent Form signed", "Seller Instruction & Sole Agency Agreement signed", "Landlord Terms of Business signed", "Tenant Application & Referencing Form completed", "Fees, agency basis and notice period explained", "Complaints & Redress Procedure provided", "Material information / Property Information & Fixtures Form"]);
+    checklist(p, "3. Property, Keys & Certificates", ["Key Holding & Access Authorisation signed", "Keys received, labelled and logged", "Alarm / access codes recorded securely", "EPC obtained and rating shown in marketing", "Gas safety record (lettings)", "EICR - electrical safety report (lettings)", "Smoke / CO alarms checked (lettings)", "Inventory arranged (lettings)"]);
+    checklist(p, "4. Client Portal & Marketing Launch", ["Welcome Letter & Onboarding Pack sent", "Client Portal account created", "Portal Login & Dashboard Guide sent", "PIN sent separately and securely", "Photos, floorplan and particulars approved by client", "For sale / to let board ordered or agreed", "Listed on portals and morganssales.co.uk", "Matched buyers / applicants contacted"]);
+    p.paragraph("Outstanding items / notes:", { bold: true });
+    p.lines(3, d.extraNotes);
+    p.section("Sign-off");
+    p.signatures(["Morgan's Property (staff)", "Client"]);
+  },
+
+  "client-communication-timeline": (p) => {
+    const d = p.data;
+    p.fields([["Client name(s)", d.clientName], ["Property address", d.propertyAddress], ["Client type", ""], ["Staff member", d.staffName]], { columns: 2, labelWidth: 80 });
+    p.paragraph("This timeline shows what typically happens at each stage and how we will keep you informed. Timescales vary depending on the property, buyers, tenants, solicitors and lenders.");
+    p.section("1. Sales Timeline");
+    p.table(["Stage", "Typical timing", "What we do", "How we keep you updated"], [1.4, 1.3, 3, 2.6], [
+      ["Valuation", "Week 0", "Visit, assess the property and local comparables, recommend a price and marketing plan.", "Written Market Appraisal Report after the visit."],
+      ["Onboarding", "Week 1", "Instruction signed, ID / AML checks, GDPR consent, keys and access agreed.", "Welcome Pack and Client Portal login issued."],
+      ["Marketing preparation", "Weeks 1-2", "Photos, floorplan, particulars and portal listing prepared for your approval.", "Draft particulars sent for approval."],
+      ["Launch & viewings", "Weeks 2-6", "Live on portals and our website; accompanied viewings and feedback.", "Viewing feedback after each viewing; portal updated."],
+      ["Offers", "When received", "Every offer presented in writing with the buyer's position checked.", "Phone call followed by written confirmation."],
+      ["Conveyancing", "Sale agreed + 8-16 weeks", "Memorandum of Sale issued; solicitors, searches, mortgage and chain chased.", "Regular progression updates until exchange."],
+      ["Completion", "Agreed date", "Completion confirmed, keys released to the buyer.", "Completion call and follow-up."],
+    ], 34);
+    p.section("2. Lettings Timeline (Landlords & Tenants)");
+    p.table(["Stage", "Typical timing", "What we do", "How we keep you updated"], [1.4, 1.3, 3, 2.6], [
+      ["Valuation / rental appraisal", "Week 0", "Recommend a rental figure and service level.", "Written rental appraisal."],
+      ["Onboarding & compliance", "Week 1", "Landlord terms signed, ID checks, EPC and safety certificates checked.", "Welcome Pack and compliance checklist."],
+      ["Marketing", "Weeks 1-3", "Listing live, viewings conducted with applicants.", "Viewing feedback and applicant updates."],
+      ["Application & referencing", "1-2 weeks", "Holding deposit, referencing and Right to Rent checks.", "Reference results reported to landlord."],
+      ["Move-in", "Agreed start date", "Tenancy signed, deposit protected, inventory and check-in.", "Signed documents and inventory issued."],
+      ["During tenancy", "Ongoing", "Rent collection, inspections and maintenance (by service level).", "Statements and inspection reports."],
+      ["End of tenancy", "At tenancy end", "Check-out, deposit return proposals.", "Check-out report and deduction schedule."],
+    ], 34);
+    p.section("3. What We Ask of You");
+    bullets(p, ["Return signed documents and ID promptly so marketing is not delayed.", "Tell us about any change in your circumstances, price expectations or availability for viewings.", "Instruct your solicitor early (sellers and buyers) to help the transaction progress smoothly.", "Contact us on 07523 402437 or stevenmorgan2024@outlook.com (" + (p.settings.officeHours || HOURS_TEXT) + ") with any questions."]);
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+  },
+
+  "staff-welcome-induction-checklist": (p) => {
+    const d = p.data;
+    p.fields([["Staff member", d.staffName], ["Role", d.staffRole || ""], ["Start date", formatDateUK(d.date)], ["Line manager / mentor", ""], ["Engagement type (Employed / Self-employed)", ""], ["Induction completed by", ""]], { columns: 2, labelWidth: 105 });
+    p.paragraph("Welcome to Morgan's Property! This checklist helps you settle in during your first day, first week and first month. Tick each item when complete and initial it.");
+    const ind = (title: string, items: string[]) => { p.section(title); p.table(["Item", "Done", "Initials"], [7, 0.7, 0.9], items.map((i) => [i, "[ ]", ""]), 20); };
+    ind("1. Day 1", ["Welcome, introductions and tour of the office", "Opening hours explained: " + HOURS_TEXT, "Coverage explained: " + COVERAGE_TEXT, "Right to Work documents checked and copied", "Starter form, emergency contacts and payroll details completed", "Agreement, confidentiality / NDA and policies issued and signed", "Email, phone and system logins set up", "/admin access issued with a personal login (never shared)", "/admin security rules explained: log out when leaving, refreshing or after 15 minutes idle", "Keys / fobs issued and logged (if applicable)", "Dress code explained: smart, professional, branded where provided"]);
+    ind("2. Week 1", ["Website, property listings and Client Portal walkthrough", "/admin Documents tab: generating, downloading, printing and emailing documents", "Viewing protocol and Lone Working & Property Viewing Safety Policy read", "Buddy / check-in system and emergency code word agreed", "Key-holding rules and key log demonstrated", "AML, ID and Right to Rent procedures trained", "GDPR and data protection training completed", "Complaints & Redress Procedure and redress scheme obligations explained", "Shadowed a valuation / viewing with an experienced colleague"]);
+    ind("3. Month 1", ["Conducted viewings independently following the safety policy", "Completed onboarding checklists for new clients", "Commission / fee arrangements explained and schedule signed", "Code of Conduct & Office Handbook Summary reviewed", "Social media and branding rules understood", "DBS check outcome recorded (where required for the role)", "Driving licence and business car insurance verified (if driving for work)", "One-month review meeting held with line manager"]);
+    p.paragraph("Notes / agreed actions:", { bold: true });
+    p.lines(3, d.extraNotes);
+    p.section("Signatures");
+    p.signatures(["Staff member", "Morgan's Property (manager)"]);
+  },
+
+  "staff-employment-agreement": (p) => {
+    const d = p.data;
+    draftBanner(p, DRAFT_SOLICITOR_HR);
+    p.section("1. Parties");
+    p.fields([["Agency", "Morgan's Property"], ["Agency contact", "Steven Morgan"], ["Individual's full name", d.staffName], ["Address", ""], ["Telephone", ""], ["Email", ""], ["Start date", formatDateUK(d.date)], ["Agreement date", ""]], { columns: 2, labelWidth: 92 });
+    p.section("2. Type of Engagement (tick one)");
+    p.checkboxes(["Employed - employee of Morgan's Property under a contract of employment", "Self-Employed Consultant / Negotiator - engaged as an independent contractor"], { columns: 1 });
+    p.paragraph("The options below apply only to the engagement type ticked. Employment status is determined by the reality of the working relationship and the law, not only by the label used; this must be checked by a solicitor / HR adviser and, for tax, against HMRC guidance.", { color: MUTED });
+    const cl = (n: string, items: string[]) => { p.section(n); items.forEach((t, i) => p.paragraph(n.split(".")[0] + "." + (i + 1) + "  " + t)); };
+    cl("3. Role & Duties", ["The Individual is engaged as: " + (d.staffRole || "________________________________") + " (e.g. Sales Negotiator, Lettings Negotiator, Property Consultant).", "Duties include valuations, marketing, viewings, offers and progression, client care, compliance checks and accurate record keeping, as reasonably directed.", "The Individual will follow all Morgan's Property policies, including the Lone Working & Property Viewing Safety Policy, Code of Conduct, and Confidentiality & GDPR Policy."]);
+    cl("4. Hours & Place of Work", ["Normal office hours are " + HOURS_TEXT + ", with some evening or weekend viewings as agreed.", "Employed option: contracted hours per week: ________. Self-employed option: the Individual controls their own hours, subject to agreed appointments and client commitments.", "The work covers properties within " + COVERAGE_TEXT + "."]);
+    cl("5. Probation / Trial Period", ["The first ________ weeks / months form a probation (employed) or trial (self-employed) period, during which performance will be reviewed.", "During probation, either party may end the engagement on ________ notice."]);
+    cl("6. Pay, Fees & Commission", ["Employed option: salary of £____________ per year / £____________ per hour, paid ______________ (e.g. monthly), subject to tax and National Insurance.", "Self-employed option: fees / commission as set out in the Staff Commission & Fee Split Schedule; the Individual is responsible for their own tax and National Insurance.", "Holiday entitlement (employed only): ________ days including bank holidays, or statutory minimum if higher."]);
+    cl("7. Expenses", ["Reasonable business expenses incurred with prior approval will be reimbursed on production of receipts.", "Mileage for business journeys in the Individual's own vehicle: ________ pence per mile. Travel between home and the normal workplace is not claimable unless agreed."]);
+    cl("8. Equipment, Keys & Property", ["Keys, devices, documents and any branded materials remain the property of Morgan's Property and must be returned on request or when the engagement ends."]);
+    cl("9. Confidentiality & Data Protection", ["The Individual will sign and comply with the Staff Confidentiality, NDA & GDPR Data Protection Policy, which continues after the engagement ends."]);
+    cl("10. Notice & Termination", ["After probation, either party may end the engagement by giving ________ written notice.", "The engagement may be ended without notice in cases of serious misconduct, such as fraud, theft, serious breach of confidentiality or data protection, or conduct that puts clients or colleagues at risk."]);
+    cl("11. Other Terms", ["Self-employed option: the Individual may provide a suitably qualified substitute only with prior written agreement, and may work for others provided there is no conflict of interest and confidentiality is maintained. [Review carefully - substitution and control affect employment status.]", "This agreement is governed by the law of England and Wales."]);
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.section("Signatures");
+    p.signatures(["Individual", "For Morgan's Property"]);
+  },
+
+  "staff-commission-schedule": (p) => {
+    const d = p.data;
+    draftBanner(p, DRAFT_SOLICITOR_HR);
+    p.fields([["Staff member", d.staffName], ["Role", d.staffRole || ""], ["Engagement type", ""], ["Schedule start date", formatDateUK(d.date)], ["Review date", ""], ["Approved by", ""]], { columns: 2, labelWidth: 92 });
+    p.section("1. Commission Tiers");
+    p.table(["Activity", "Trigger", "Tier / threshold", "Staff share (% or £)", "Notes"], [2.4, 1.6, 1.4, 1.5, 1.4], [
+      ["Listing / instruction won (sales)", "Instruction signed", "", "", ""],
+      ["Sale agreed", "Offer accepted", "", "", ""],
+      ["Sale completed", "Completion", "", "", ""],
+      ["Let Only - new tenancy", "Tenancy start", "", "", ""],
+      ["Rent Collection / Full Management", "Tenancy start / monthly", "", "", ""],
+      ["Renewals / continuation", "Renewal", "", "", ""],
+      ["Referral introduced", "Referral fee received", "", "", ""],
+    ], 22);
+    p.section("2. Payment Triggers");
+    bullets(p, ["Commission is earned only when the trigger event occurs and the agency fee has been received by Morgan's Property, unless agreed otherwise in writing.", "Where a sale or tenancy falls through before completion / start, no completion-based commission is payable.", "Where more than one staff member is involved (e.g. lister and negotiator), commission is split: ________________________________"]);
+    p.section("3. Clawback");
+    bullets(p, ["If a fee is refunded, reduced or not received (e.g. cancelled instruction, withdrawn deal, client dispute), commission already paid on that fee may be reclaimed or deducted from future payments.", "Clawback period: ________ months from payment. Any deduction will be explained in writing beforehand."]);
+    p.section("4. Payment Dates");
+    p.fields([["Commission statement issued", ""], ["Payment date (e.g. last working day)", ""], ["Payment method", ""], ["Invoice required? (self-employed)", ""]], { columns: 2, labelWidth: 120 });
+    p.section("5. Leavers");
+    p.paragraph("Commission on deals completed after the engagement ends: ____________________________________________ [to be agreed and reviewed].");
+    p.paragraph("Employed staff: commission forms part of pay and is subject to tax and National Insurance, and deductions must comply with the Employment Rights Act 1996. Self-employed staff invoice for commission due.", { color: MUTED });
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.section("Signatures");
+    p.signatures(["Staff member", "For Morgan's Property"]);
+  },
+
+  "staff-confidentiality-nda-gdpr": (p) => {
+    const d = p.data;
+    draftBanner(p, DRAFT_SOLICITOR_HR);
+    p.fields([["Staff member", d.staffName], ["Role", d.staffRole || ""], ["Start date", formatDateUK(d.date)], ["Line manager", ""]], { columns: 2, labelWidth: 80 });
+    const cl = (n: string, items: string[]) => { p.section(n); items.forEach((t) => p.paragraph("-  " + t)); };
+    cl("1. Purpose", ["This policy sets out how staff and contractors must protect confidential information and personal data belonging to Morgan's Property and its clients, in line with UK GDPR and the Data Protection Act 2018."]);
+    cl("2. Confidential Information", ["Confidential information includes client names and contact details, identity documents, financial information, offers, valuations, fees, business plans, supplier terms, login details and anything marked confidential.", "Confidential information may only be used for Morgan's Property business and shared only with people who need it for that purpose."]);
+    cl("3. Client Data Protection", ["Collect only the personal data needed, keep it accurate, and use it only for the purpose it was collected.", "Identity, AML and Right to Rent documents must be stored only in the approved secure systems.", "Personal data must not be sent to personal email accounts or messaging apps.", "Any suspected data breach (lost documents, misdirected email, lost device) must be reported to Steven Morgan immediately so it can be assessed and, where required, reported to the ICO within 72 hours."]);
+    cl("4. CRM, Website & /admin Security", ["Each staff member uses their own login. Passwords and PINs must never be shared, written down openly or reused from personal accounts.", "Use strong, unique passwords and lock screens when away from the desk.", "The /admin area logs out automatically when leaving, refreshing, or after 15 minutes of inactivity; staff must still log out when finished.", "Client Portal PINs are issued privately to clients and must never be disclosed to anyone else."]);
+    cl("5. No Personal-Device Storage of Client Data", ["Client data must not be stored on personal phones, laptops, USB drives, personal cloud storage or printed and taken home, unless expressly authorised with appropriate security.", "Photos of client documents taken on personal phones must be deleted once uploaded to the approved system."]);
+    cl("6. Post-Engagement Confidentiality", ["The duties in this policy continue after employment or engagement ends.", "On leaving, all documents, keys, devices, copies and data must be returned or securely deleted, and access will be removed."]);
+    cl("7. Breaches", ["Breaching this policy may lead to disciplinary action (employed staff) or termination of engagement (contractors), and may have legal consequences."]);
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.paragraph("I have read, understood and agree to comply with this policy.", { bold: true });
+    p.section("Signatures");
+    p.signatures(["Staff member", "For Morgan's Property"]);
+  },
+
+  "staff-right-to-work-dbs-starter": (p) => {
+    const d = p.data;
+    p.paragraph("CONFIDENTIAL - FOR HR FILING ONLY. Store securely and restrict access.", { bold: true, color: EMERALD });
+    p.section("1. Personal Details");
+    p.fields([["Full name", d.staffName], ["Previous / other names", ""], ["Date of birth", ""], ["National Insurance number", ""], ["Address", ""], ["Telephone", ""], ["Personal email", ""], ["Role", d.staffRole || ""], ["Start date", formatDateUK(d.date)], ["Engagement type", ""]], { columns: 2, labelWidth: 100 });
+    p.section("2. Right to Work Check (UK)");
+    p.fields([["Check type (manual / online share code / IDSP)", ""], ["Date of check", ""], ["Checked by", ""], ["Share code (if online)", ""], ["Document(s) seen", ""], ["Document expiry date", ""], ["Follow-up check due (if time-limited)", ""], ["Outcome", ""]], { columns: 2, labelWidth: 120 });
+    p.checkboxes(["Original documents seen in the presence of the holder (manual check)", "Online check completed on the Home Office service and profile page saved", "Copies taken, dated 'copy taken on [date]' and stored securely", "Likeness, date of birth and expiry dates checked", "Right to work confirmed"], { columns: 1 });
+    p.section("3. DBS Check Record (where required for the role)");
+    p.fields([["DBS level (Basic / Standard / Enhanced)", ""], ["Certificate number", ""], ["Date of issue", ""], ["Date checked", ""], ["Checked by", ""], ["Update Service checked? (Y/N)", ""], ["Outcome / notes", ""]], { columns: 2, labelWidth: 110 });
+    p.section("4. Emergency Contacts");
+    p.table(["Name", "Relationship", "Telephone", "Alternative telephone"], [1.4, 1, 1.2, 1.2], blankRows(2, 4), 24);
+    p.section("5. Bank / Payroll Details");
+    p.fields([["Bank / building society", ""], ["Account holder name", ""], ["Sort code", ""], ["Account number", ""], ["P45 / starter checklist received", ""], ["Student loan? (Y/N)", ""]], { columns: 2, labelWidth: 110 });
+    p.section("6. Driving & Vehicle (if driving for work)");
+    p.fields([["Driving licence number", ""], ["Licence expiry", ""], ["DVLA check code / date", ""], ["Vehicle registration", ""], ["Insurance provider", ""], ["Business use cover confirmed? (Y/N)", ""], ["Insurance expiry", ""], ["MOT expiry", ""]], { columns: 2, labelWidth: 110 });
+    p.checkboxes(["Driving licence checked (photocard and DVLA online check)", "Business use on car insurance certificate verified", "Staff member agrees to report any change, endorsements or disqualification"], { columns: 1 });
+    p.section("7. Declaration");
+    p.paragraph("I confirm the information given is true and complete, and I consent to Morgan's Property processing it for recruitment, employment / engagement, payroll and legal compliance purposes, in line with its privacy notice.");
+    p.section("Signatures");
+    p.signatures(["Staff member", "Checked by (Morgan's Property)"]);
+  },
+
+  "staff-lone-working-viewing-safety": (p) => {
+    const d = p.data;
+    p.paragraph("The safety of our staff comes first. This policy is mandatory for everyone who conducts viewings, valuations or visits properties alone on behalf of Morgan's Property.", { bold: true });
+    p.fields([["Staff member", d.staffName], ["Role", d.staffRole || ""], ["Date issued", formatDateUK(d.date)], ["Issued by", ""]], { columns: 2, labelWidth: 80 });
+    p.section("1. Before the Appointment - Pre-Qualifying");
+    bullets(p, ["Record the viewer's / client's full name, telephone number and email, and verify the telephone number by calling back.", "Ask about their buying or renting position; be cautious of requests for out-of-hours, last-minute or unaccompanied viewings from unknown contacts.", "Arrange first meetings with new contacts at the office where possible, or in daylight.", "Never give out keys or alarm codes to viewers."]);
+    p.section("2. Diary, Check-In & Check-Out Buddy System");
+    p.table(["Stage", "Action", "Done"], [1.3, 6, 0.5], [
+      ["Before leaving", "Enter appointment address, client name, contact number and expected finish time in the shared diary.", "[ ]"],
+      ["Before leaving", "Tell your buddy (named colleague or manager) where you are going and when you expect to finish.", "[ ]"],
+      ["On arrival", "Send a check-in message to your buddy.", "[ ]"],
+      ["On finishing", "Send a check-out / 'safe' message to your buddy.", "[ ]"],
+      ["If no check-out", "Buddy calls the staff member; if no answer, calls again, then contacts the manager and, if concerned, the police on 999.", "[ ]"],
+    ], 26);
+    p.section("3. Emergency Code Word");
+    p.fields([["Agreed code word / phrase", ""], ["Agreed by", ""], ["Date agreed", ""], ["Reviewed on", ""]], { columns: 2, labelWidth: 110 });
+    p.paragraph("If you feel unsafe, call the office or your buddy and use the code word naturally in conversation. The person receiving it will raise the alarm immediately, contact you, and call 999 if needed, without alerting the other person present.");
+    p.section("4. During the Viewing");
+    bullets(p, ["Keep your mobile phone charged, switched on and with you at all times.", "Let the visitor enter rooms first and keep yourself between the visitor and the exit; avoid being cornered in lofts, cellars or small rooms.", "Park where you can leave easily and keep car keys with you.", "Trust your instincts: if you feel uncomfortable, end the viewing politely and leave.", "Avoid wearing or displaying valuables."]);
+    p.section("5. Key-Holding Rules");
+    bullets(p, ["Keys are labelled with a code only, never the property address.", "All keys signed in and out in the key log; keys stored in a locked key cabinet.", "Lost or stolen keys reported immediately to the manager and the owner.", "Keys never left in vehicles overnight or handed to third parties without written authority."]);
+    p.section("6. Incident Reporting");
+    p.table(["Date / time", "Property / location", "Staff member", "What happened", "Action taken", "Reported to"], [1, 1.4, 1.1, 1.8, 1.3, 1], blankRows(3, 6), 26);
+    p.paragraph("Report all incidents, near misses and concerns to Steven Morgan as soon as possible. In an emergency call 999.", { color: MUTED });
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.paragraph("I have read and understood this policy and agree to follow it.", { bold: true });
+    p.section("Signatures");
+    p.signatures(["Staff member", "For Morgan's Property"]);
+  },
+
+  "staff-code-of-conduct-handbook": (p) => {
+    const d = p.data;
+    p.fields([["Staff member", d.staffName], ["Role", d.staffRole || ""], ["Date issued", formatDateUK(d.date)], ["Issued by", ""]], { columns: 2, labelWidth: 80 });
+    p.section("1. Professional Standards");
+    bullets(p, ["Treat clients, colleagues, buyers, tenants and contractors with courtesy, honesty and respect.", "Give clear, accurate information about properties; never mislead about price, condition, offers or interest.", "Pass on all offers to the seller or landlord promptly and in writing.", "Declare any personal interest in a property or transaction.", "Dress smartly and professionally, and arrive on time for appointments.", "Office opening hours: " + (p.settings.officeHours || HOURS_TEXT) + ". Coverage: " + COVERAGE_TEXT + "."]);
+    p.section("2. Redress & Regulatory Compliance");
+    bullets(p, ["Estate and letting agents must belong to a government-approved redress scheme (e.g. The Property Ombudsman or the Property Redress Scheme).", "Follow the Morgan's Property Complaints & Redress Procedure and escalate complaints to the manager.", "Lettings staff must follow the Tenant Fees Act 2019, deposit protection rules and client money protection requirements."]);
+    p.section("3. Anti-Money-Laundering Red Flags - Report Immediately");
+    p.checkboxes(["Buyer unwilling to provide ID or proof of funds", "Cash payments or payments from unrelated third parties", "Price well above or below market value without reason", "Reluctance to meet or use intermediaries unusually", "Requests to change names or parties late in the transaction", "Overpayment followed by a request for a refund", "Complex or unusual ownership structures", "Any suspicion of criminal property"], { columns: 2 });
+    p.paragraph("Report concerns confidentially to the agency's nominated officer (Steven Morgan). Do not tell the client you have concerns ('tipping off').", { color: MUTED });
+    p.section("4. Social Media & Branding");
+    bullets(p, ["Only post about Morgan's Property, its clients or properties with prior approval.", "Never share client details, documents or photos that identify clients without consent.", "Use the Morgan's Property logo, colours and wording correctly; always write '" + COVERAGE_TEXT + "'.", "Do not make negative comments about clients, competitors or colleagues online."]);
+    p.section("5. Equality & Respect");
+    p.paragraph("Morgan's Property does not tolerate discrimination, harassment or bullying on any protected ground under the Equality Act 2010, including in dealings with clients and applicants.");
+    p.section("6. Disciplinary & Grievance Overview");
+    bullets(p, ["Disciplinary: concerns are investigated, the staff member is told of the concerns and can respond at a meeting, accompanied where entitled; outcomes may range from no action to warnings or dismissal. Serious misconduct may lead to dismissal without notice.", "Grievance: raise concerns informally with the manager first; if unresolved, put them in writing for a formal meeting and written outcome, with a right of appeal.", "Procedures follow the ACAS Code of Practice. [Full procedures to be confirmed in the staff handbook.]"]);
+    if (d.extraNotes) p.lines(2, d.extraNotes);
+    p.paragraph("I have read and understood this summary and agree to follow it.", { bold: true });
+    p.section("Signatures");
+    p.signatures(["Staff member", "For Morgan's Property"]);
+  },
+};
+
+Object.assign(builders, extraBuilders);
