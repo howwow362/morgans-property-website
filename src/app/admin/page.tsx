@@ -58,8 +58,8 @@ export default function AdminPage() {
   const [receptions, setReceptions] = useState("2");
   const [sqft, setSqft] = useState("1050");
   const [tenure, setTenure] = useState<Property["tenure"]>("Freehold");
-  const [epcRating, setEpcRating] = useState<Property["epcRating"]>("C");
-  const [councilTaxBand, setCouncilTaxBand] = useState<Property["councilTaxBand"]>("B");
+  const [epcRating, setEpcRating] = useState<NonNullable<Property["epcRating"]>>("C");
+  const [councilTaxBand, setCouncilTaxBand] = useState<NonNullable<Property["councilTaxBand"]>>("B");
   const [imageUrls, setImageUrls] = useState(DEFAULT_IMAGE);
   const [floorplanImageUrl, setFloorplanImageUrl] = useState("");
   const [summary, setSummary] = useState("");
@@ -312,7 +312,7 @@ export default function AdminPage() {
                   />
                   <select
                     value={epcRating}
-                    onChange={(e) => setEpcRating(e.target.value as Property["epcRating"])}
+                    onChange={(e) => setEpcRating(e.target.value as NonNullable<Property["epcRating"]>)}
                     className="h-10 px-3 rounded-xl border border-slate-200 text-sm"
                   >
                     {["A", "B", "C", "D", "E"].map((r) => (
@@ -323,7 +323,7 @@ export default function AdminPage() {
                   </select>
                   <select
                     value={councilTaxBand}
-                    onChange={(e) => setCouncilTaxBand(e.target.value as Property["councilTaxBand"])}
+                    onChange={(e) => setCouncilTaxBand(e.target.value as NonNullable<Property["councilTaxBand"]>)}
                     className="h-10 px-3 rounded-xl border border-slate-200 text-sm"
                   >
                     {["A", "B", "C", "D", "E", "F"].map((b) => (

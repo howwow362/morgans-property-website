@@ -35,7 +35,7 @@ export default function HomePage() {
           className="absolute inset-0 bg-cover bg-center opacity-35"
           style={{
             backgroundImage:
-              "url('https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1600&q=80')",
+              "url('/images/listings/54-victoria-road-selston/01.jpg')",
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-b from-slate-950/80 via-slate-950/70 to-slate-950/90" />
@@ -225,7 +225,7 @@ export default function HomePage() {
                     Live Portal Preview
                   </p>
                   <p className="font-bold text-lg text-white mt-0.5">
-                    Nottingham Road, Selston (Demo)
+                    54 Victoria Road, Selston (Demo)
                   </p>
                 </div>
                 <span className="px-3 py-1 rounded-full bg-lime-300/20 text-lime-300 text-xs font-semibold">

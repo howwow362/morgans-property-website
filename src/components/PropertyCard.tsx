@@ -174,14 +174,18 @@ export function PropertyCard({
               <Bath className="w-4 h-4 text-emerald-800" />
               {property.bathrooms}
             </span>
-            <span className="inline-flex items-center gap-1" title="Receptions">
-              <Sofa className="w-4 h-4 text-emerald-800" />
-              {property.receptions}
-            </span>
-            <span className="hidden sm:inline-flex items-center gap-1" title="Floor area">
-              <Maximize2 className="w-3.5 h-3.5 text-emerald-800" />
-              {property.sqft} sq ft
-            </span>
+            {property.receptions != null && (
+              <span className="inline-flex items-center gap-1" title="Receptions">
+                <Sofa className="w-4 h-4 text-emerald-800" />
+                {property.receptions}
+              </span>
+            )}
+            {property.sqft != null && (
+              <span className="hidden sm:inline-flex items-center gap-1" title="Floor area">
+                <Maximize2 className="w-3.5 h-3.5 text-emerald-800" />
+                {property.sqft.toLocaleString()} sq ft
+              </span>
+            )}
           </div>
           <Link
             href={`/properties/${property.slug}`}

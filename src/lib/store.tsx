@@ -5,10 +5,10 @@ import { DEFAULT_AGENCY_SETTINGS, SEED_PROPERTIES } from "@/data/seed";
 import { AgencySettings, Enquiry, Property } from "@/lib/types";
 
 const STORAGE_KEYS = {
-  properties: "morgans_properties_v1",
-  favourites: "morgans_favourites_v1",
-  enquiries: "morgans_enquiries_v1",
-  settings: "morgans_settings_v1",
+  properties: "morgans_properties_v2",
+  favourites: "morgans_favourites_v2",
+  enquiries: "morgans_enquiries_v2",
+  settings: "morgans_settings_v2",
 };
 
 interface PropertyStoreContextValue {

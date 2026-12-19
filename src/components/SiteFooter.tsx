@@ -35,7 +35,7 @@ export function SiteFooter() {
               <p className="flex items-center gap-2 text-slate-300">
                 <Phone className="w-4 h-4 text-lime-300 shrink-0" />
                 {settings.phone ? (
-                  <a href={`tel:${settings.phone.replace(/\s+/g, "")}`} className="hover:text-white">
+                  <a href="tel:+447523402437" className="hover:text-white">
                     {settings.phone}
                   </a>
                 ) : (
@@ -123,7 +123,7 @@ export function SiteFooter() {
 
           <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500">
             <p>© {new Date().getFullYear()} Morgan&apos;s Property ({settings.domain}). All rights reserved.</p>
-            <p>Sample listings are clearly labelled and can be replaced anytime in /admin.</p>
+            <p>Property listings and photos can be managed in /admin.</p>
           </div>
         </div>
       </div>

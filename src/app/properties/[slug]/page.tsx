@@ -146,7 +146,7 @@ export default function PropertyDetailPage() {
 
           <div className="md:text-right">
             <p className="text-xs uppercase tracking-wider font-semibold text-slate-500">
-              {property.priceQualifier}
+              {property.status === "Sold" ? "Sold for" : property.priceQualifier}
             </p>
             <p className="text-3xl sm:text-4xl font-bold text-slate-950">{priceText}</p>
           </div>
@@ -216,7 +216,7 @@ export default function PropertyDetailPage() {
               </div>
 
               {images.length > 1 && (
-                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2.5">
+                <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-8 gap-2.5">
                   {images.map((src, i) => (
                     <button
                       key={src + i}
@@ -283,13 +283,13 @@ export default function PropertyDetailPage() {
                   <p className="text-xs text-slate-500 flex items-center gap-1">
                     <Sofa className="w-3.5 h-3.5 text-emerald-800" /> Receptions
                   </p>
-                  <p className="text-lg font-bold text-slate-950 mt-0.5">{property.receptions}</p>
+                  <p className="text-lg font-bold text-slate-950 mt-0.5">{property.receptions ?? "On request"}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-50">
                   <p className="text-xs text-slate-500 flex items-center gap-1">
                     <Maximize2 className="w-3.5 h-3.5 text-emerald-800" /> Floor Area
                   </p>
-                  <p className="text-lg font-bold text-slate-950 mt-0.5">{property.sqft} sq ft</p>
+                  <p className="text-lg font-bold text-slate-950 mt-0.5">{property.sqft != null ? `${property.sqft.toLocaleString()} sq ft` : "On request"}</p>
                 </div>
               </div>
 
@@ -300,16 +300,16 @@ export default function PropertyDetailPage() {
                 </div>
                 <div className="flex items-center justify-between sm:block">
                   <span className="text-xs text-slate-500 block">Council Tax Band</span>
-                  <span className="font-semibold text-slate-950">Band {property.councilTaxBand}</span>
+                  <span className="font-semibold text-slate-950">{property.councilTaxBand ? `Band ${property.councilTaxBand}` : "Available on request"}</span>
                 </div>
                 <div className="flex items-center justify-between sm:block">
                   <span className="text-xs text-slate-500 block">EPC Rating</span>
                   <span
                     className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-bold mt-0.5 ${
-                      EPC_COLORS[property.epcRating] || "bg-slate-800 text-white"
+                      (property.epcRating && EPC_COLORS[property.epcRating]) || "bg-slate-800 text-white"
                     }`}
                   >
-                    EPC {property.epcRating}
+                    {property.epcRating ? `EPC ${property.epcRating}` : "Available on request"}
                   </span>
                 </div>
               </div>
@@ -434,6 +434,12 @@ export default function PropertyDetailPage() {
                   >
                     Request Viewing
                   </button>
+                  <a
+                    href="tel:+447523402437"
+                    className="w-full h-11 rounded-xl border border-slate-300 text-slate-800 font-semibold text-sm inline-flex items-center justify-center gap-2 hover:border-emerald-800"
+                  >
+                    Call Steven on 07523 402437
+                  </a>
                 </form>
               )}
             </div>

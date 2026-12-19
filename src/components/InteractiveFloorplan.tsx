@@ -12,7 +12,7 @@ export function InteractiveFloorplan({
   rooms?: FloorplanRoom[];
   floorplanImageUrl?: string;
   title: string;
-  sqft: number;
+  sqft: number | null;
 }) {
   const [activeRoom, setActiveRoom] = useState<string | null>(null);
 
@@ -36,7 +36,7 @@ export function InteractiveFloorplan({
       <div className="bg-slate-50 rounded-2xl border border-dashed border-slate-300 p-10 text-center">
         <p className="font-semibold text-slate-800">Floorplan available on request</p>
         <p className="text-sm text-slate-500 mt-1">
-          Upload a custom floorplan image URL for this property in /admin.
+          A floorplan for this property is available on request — call 07523 402437.
         </p>
       </div>
     );
@@ -96,7 +96,7 @@ export function InteractiveFloorplan({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-        <span>Illustrative Sample Floorplan · Approx. {sqft.toLocaleString()} sq ft total</span>
+        <span>Illustrative Sample Floorplan · {sqft != null ? `Approx. ${sqft.toLocaleString()} sq ft total` : "Floor area available on request"}</span>
         {activeRoom && (
           <span className="font-semibold text-emerald-900">Selected: {activeRoom}</span>
         )}

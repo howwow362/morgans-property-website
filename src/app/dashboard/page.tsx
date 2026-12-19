@@ -148,16 +148,16 @@ export default function ClientDashboardPage() {
               Demo Seller View · Sample Data
             </span>
             <h1 className="text-2xl sm:text-3xl font-bold mt-2">
-              Nottingham Road, Selston, NG16 6DH
+              54 Victoria Road, Selston, NG16 6AR
             </h1>
             <p className="text-xs sm:text-sm text-emerald-200 mt-1">
-              Guide Price £325,000 · Status: Offer Accepted (Conveyancing)
+              Offers Over £239,950 · Demo progression view
             </p>
           </div>
 
           <div className="flex items-center gap-2.5">
             <Link
-              href="/properties/nottingham-road-selston-ng16"
+              href="/properties/54-victoria-road-selston"
               className="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-sm font-semibold text-white"
             >
               View Live Listing

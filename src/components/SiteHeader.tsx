@@ -26,7 +26,7 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/properties?tab=sale", label: "Properties for Sale", desc: "Browse homes across NG16 & beyond" },
       { href: "/sold", label: "Recently Sold", desc: "See our completed local sales" },
       { href: "/properties?saved=1", label: "Saved Properties", desc: "Your shortlisted favourites" },
-      { href: "/properties/nottingham-road-selston-ng16#calculators", label: "Mortgage & SDLT Calculator", desc: "Check monthly payments & stamp duty" },
+      { href: "/properties/54-victoria-road-selston#calculators", label: "Mortgage & SDLT Calculator", desc: "Check monthly payments & stamp duty" },
     ],
   },
   {
@@ -202,20 +202,20 @@ export function SiteHeader() {
         <div className="hidden lg:flex items-center gap-2">
           {settings.phone ? (
             <a
-              href={`tel:${settings.phone.replace(/\s+/g, "")}`}
+              href="tel:+447523402437"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-emerald-900 px-2.5 py-2"
             >
               <Phone className="w-4 h-4 text-emerald-700" />
               {settings.phone}
             </a>
           ) : (
-            <Link
-              href="/contact"
+            <a
+              href="tel:+447523402437"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-700 hover:text-emerald-900 px-2.5 py-2"
             >
               <Phone className="w-4 h-4 text-emerald-700" />
-              Contact
-            </Link>
+              07523 402437
+            </a>
           )}
 
           <Link

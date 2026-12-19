@@ -20,9 +20,8 @@ export default function SoldPage() {
               Recently Sold Properties
             </h1>
             <p className="text-sm text-slate-600 mt-2 max-w-2xl">
-              See examples of homes sold across Selston, Eastwood, Heanor, and surrounding
-              Nottinghamshire towns. Sample listings are clearly labelled and can be replaced with
-              your completed sales in /admin.
+              Homes sold by Morgan's Property, including our founder's own former homes in Heanor
+              and Mablethorpe.
             </p>
           </div>
           <Link
