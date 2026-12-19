@@ -1,15 +1,10 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { DEFAULT_AGENCY_SETTINGS, SEED_PROPERTIES } from "@/data/seed";
 import { AgencySettings, Enquiry, Property } from "@/lib/types";
 
-const STORAGE_KEYS = {
-  properties: "morgans_properties_v3",
-  favourites: "morgans_favourites_v3",
-  enquiries: "morgans_enquiries_v3",
-  settings: "morgans_settings_v3",
-};
+const FAVOURITES_KEY = "morgans_favourites_v3";
 
 interface PropertyStoreContextValue {
   properties: Property[];
@@ -17,28 +12,29 @@ interface PropertyStoreContextValue {
   enquiries: Enquiry[];
   settings: AgencySettings;
   hydrated: boolean;
+  refreshData: () => Promise<void>;
+  loadEnquiries: () => Promise<void>;
   toggleFavourite: (id: string) => void;
-  addProperty: (prop: Omit<Property, "id" | "slug" | "createdAt">) => Property;
-  updateProperty: (id: string, patch: Partial<Property>) => void;
-  deleteProperty: (id: string) => void;
-  deleteAllSampleProperties: () => void;
-  resetSeedProperties: () => void;
-  addEnquiry: (enquiry: Omit<Enquiry, "id" | "createdAt" | "status">) => Enquiry;
-  updateEnquiryStatus: (id: string, status: Enquiry["status"]) => void;
-  updateSettings: (patch: Partial<AgencySettings>) => void;
+  addProperty: (prop: Omit<Property, "id" | "slug" | "createdAt">) => Promise<Property>;
+  updateProperty: (id: string, patch: Partial<Property>) => Promise<void>;
+  deleteProperty: (id: string) => Promise<void>;
+  deleteAllSampleProperties: () => Promise<void>;
+  resetSeedProperties: () => Promise<void>;
+  addEnquiry: (enquiry: Omit<Enquiry, "id" | "createdAt" | "status">) => Promise<Enquiry | null>;
+  updateEnquiryStatus: (id: string, status: Enquiry["status"]) => Promise<void>;
+  updateSettings: (patch: Partial<AgencySettings>) => Promise<void>;
 }
 
 const PropertyStoreContext = createContext<PropertyStoreContextValue | null>(null);
 
-function slugify(text: string): string {
-  return (
-    text
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/(^-|-$)/g, "") +
-    "-" +
-    Math.random().toString(36).slice(2, 6)
-  );
+async function parseError(res: Response, fallback: string): Promise<string> {
+  try {
+    const data = (await res.json()) as { error?: string };
+    if (data?.error) return data.error;
+  } catch {
+    // ignore
+  }
+  return fallback;
 }
 
 export function PropertyStoreProvider({ children }: { children: React.ReactNode }) {
@@ -48,125 +44,179 @@ export function PropertyStoreProvider({ children }: { children: React.ReactNode 
   const [settings, setSettings] = useState<AgencySettings>(DEFAULT_AGENCY_SETTINGS);
   const [hydrated, setHydrated] = useState(false);
 
+  const refreshData = useCallback(async () => {
+    try {
+      const res = await fetch("/api/data", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        properties?: Property[];
+        settings?: AgencySettings;
+      };
+      if (Array.isArray(data.properties)) {
+        setProperties(data.properties);
+      }
+      if (data.settings && typeof data.settings === "object") {
+        setSettings({ ...DEFAULT_AGENCY_SETTINGS, ...data.settings });
+      }
+    } catch {
+      // Keep SSR seed fallback on transient network failure
+    }
+  }, []);
+
+  const loadEnquiries = useCallback(async () => {
+    const res = await fetch("/api/admin/enquiries", { cache: "no-store" });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to load enquiries"));
+    }
+    const data = (await res.json()) as { enquiries?: Enquiry[] };
+    if (Array.isArray(data.enquiries)) {
+      setEnquiries(data.enquiries);
+    }
+  }, []);
+
   useEffect(() => {
     try {
-      const savedProps = localStorage.getItem(STORAGE_KEYS.properties);
-      if (savedProps) {
-        const parsed = JSON.parse(savedProps);
-        if (Array.isArray(parsed)) setProperties(parsed);
-      }
-      const savedFavs = localStorage.getItem(STORAGE_KEYS.favourites);
+      const savedFavs = localStorage.getItem(FAVOURITES_KEY);
       if (savedFavs) {
         const parsed = JSON.parse(savedFavs);
         if (Array.isArray(parsed)) setFavourites(parsed);
       }
-      const savedEnq = localStorage.getItem(STORAGE_KEYS.enquiries);
-      if (savedEnq) {
-        const parsed = JSON.parse(savedEnq);
-        if (Array.isArray(parsed)) setEnquiries(parsed);
-      }
-      const savedSet = localStorage.getItem(STORAGE_KEYS.settings);
-      if (savedSet) {
-        const parsed = JSON.parse(savedSet);
-        if (parsed && typeof parsed === "object") {
-          setSettings({ ...DEFAULT_AGENCY_SETTINGS, ...parsed });
-        }
-      }
     } catch {
-      // Ignore storage read errors in restricted browsers
+      // Ignore storage read errors
     }
-    setHydrated(true);
-  }, []);
 
-  const persist = <T,>(key: string, value: T) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
+    refreshData().finally(() => setHydrated(true));
+  }, [refreshData]);
 
   const toggleFavourite = (id: string) => {
     setFavourites((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id];
-      persist(STORAGE_KEYS.favourites, next);
+      try {
+        localStorage.setItem(FAVOURITES_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage quota errors
+      }
       return next;
     });
   };
 
-  const addProperty: PropertyStoreContextValue["addProperty"] = (prop) => {
-    const newProp: Property = {
-      ...prop,
-      id: "prop-" + Date.now().toString(36),
-      slug: slugify(prop.title + "-" + prop.postcode),
-      createdAt: new Date().toISOString(),
-    };
-    setProperties((prev) => {
-      const next = [newProp, ...prev];
-      persist(STORAGE_KEYS.properties, next);
-      return next;
+  const addProperty: PropertyStoreContextValue["addProperty"] = async (prop) => {
+    const res = await fetch("/api/admin/properties", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(prop),
     });
-    return newProp;
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to add property"));
+    }
+    const data = (await res.json()) as { property: Property; properties: Property[] };
+    if (Array.isArray(data.properties)) setProperties(data.properties);
+    return data.property;
   };
 
-  const updateProperty = (id: string, patch: Partial<Property>) => {
-    setProperties((prev) => {
-      const next = prev.map((p) => (p.id === id ? { ...p, ...patch } : p));
-      persist(STORAGE_KEYS.properties, next);
-      return next;
+  const updateProperty: PropertyStoreContextValue["updateProperty"] = async (id, patch) => {
+    const res = await fetch(`/api/admin/properties/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
     });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to update property"));
+    }
+    const data = (await res.json()) as { properties?: Property[] };
+    if (Array.isArray(data.properties)) {
+      setProperties(data.properties);
+    } else {
+      await refreshData();
+    }
   };
 
-  const deleteProperty = (id: string) => {
-    setProperties((prev) => {
-      const next = prev.filter((p) => p.id !== id);
-      persist(STORAGE_KEYS.properties, next);
-      return next;
+  const deleteProperty: PropertyStoreContextValue["deleteProperty"] = async (id) => {
+    const res = await fetch(`/api/admin/properties/${encodeURIComponent(id)}`, {
+      method: "DELETE",
     });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to delete property"));
+    }
+    const data = (await res.json()) as { properties?: Property[] };
+    if (Array.isArray(data.properties)) {
+      setProperties(data.properties);
+    } else {
+      await refreshData();
+    }
   };
 
-  const deleteAllSampleProperties = () => {
-    setProperties((prev) => {
-      const next = prev.filter((p) => !p.isSample);
-      persist(STORAGE_KEYS.properties, next);
-      return next;
-    });
+  const deleteAllSampleProperties: PropertyStoreContextValue["deleteAllSampleProperties"] = async () => {
+    const samples = properties.filter((p) => p.isSample);
+    for (const s of samples) {
+      await deleteProperty(s.id);
+    }
   };
 
-  const resetSeedProperties = () => {
-    setProperties(SEED_PROPERTIES);
-    persist(STORAGE_KEYS.properties, SEED_PROPERTIES);
+  const resetSeedProperties: PropertyStoreContextValue["resetSeedProperties"] = async () => {
+    const res = await fetch("/api/admin/properties/reset", { method: "POST" });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to reset listings"));
+    }
+    const data = (await res.json()) as { properties?: Property[] };
+    if (Array.isArray(data.properties)) {
+      setProperties(data.properties);
+    } else {
+      await refreshData();
+    }
   };
 
-  const addEnquiry: PropertyStoreContextValue["addEnquiry"] = (enq) => {
-    const item: Enquiry = {
-      ...enq,
-      id: "enq-" + Date.now().toString(36),
-      createdAt: new Date().toISOString(),
-      status: "New",
-    };
-    setEnquiries((prev) => {
-      const next = [item, ...prev];
-      persist(STORAGE_KEYS.enquiries, next);
-      return next;
-    });
-    return item;
+  const addEnquiry: PropertyStoreContextValue["addEnquiry"] = async (enq) => {
+    try {
+      const res = await fetch("/api/enquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(enq),
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { enquiry?: Enquiry };
+      if (data.enquiry) {
+        setEnquiries((prev) => [data.enquiry!, ...prev]);
+        return data.enquiry;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   };
 
-  const updateEnquiryStatus = (id: string, status: Enquiry["status"]) => {
-    setEnquiries((prev) => {
-      const next = prev.map((e) => (e.id === id ? { ...e, status } : e));
-      persist(STORAGE_KEYS.enquiries, next);
-      return next;
+  const updateEnquiryStatus: PropertyStoreContextValue["updateEnquiryStatus"] = async (id, status) => {
+    const res = await fetch(`/api/admin/enquiries/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status }),
     });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to update enquiry"));
+    }
+    const data = (await res.json()) as { enquiries?: Enquiry[] };
+    if (Array.isArray(data.enquiries)) {
+      setEnquiries(data.enquiries);
+    } else {
+      await loadEnquiries();
+    }
   };
 
-  const updateSettings = (patch: Partial<AgencySettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      persist(STORAGE_KEYS.settings, next);
-      return next;
+  const updateSettings: PropertyStoreContextValue["updateSettings"] = async (patch) => {
+    const res = await fetch("/api/admin/settings", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
     });
+    if (!res.ok) {
+      throw new Error(await parseError(res, "Failed to update settings"));
+    }
+    const data = (await res.json()) as { settings?: AgencySettings };
+    if (data.settings) {
+      setSettings({ ...DEFAULT_AGENCY_SETTINGS, ...data.settings });
+    } else {
+      await refreshData();
+    }
   };
 
   return (
@@ -177,6 +227,8 @@ export function PropertyStoreProvider({ children }: { children: React.ReactNode 
         enquiries,
         settings,
         hydrated,
+        refreshData,
+        loadEnquiries,
         toggleFavourite,
         addProperty,
         updateProperty,

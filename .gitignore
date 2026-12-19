@@ -1,6 +1,9 @@
 node_modules
 .next
 out
+.env
+.env.*
 .env*.local
 .DS_Store
 scripts/__pycache__
+ADMIN-LOGIN.txt
