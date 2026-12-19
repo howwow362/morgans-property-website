@@ -124,6 +124,12 @@ export function SiteFooter() {
 
           <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500">
             <p>© {new Date().getFullYear()} Morgan&apos;s Property ({settings.domain}). All rights reserved.</p>
+            <Link
+              href="/admin"
+              className="inline-flex items-center px-2.5 py-1 rounded-full border border-slate-800 text-[11px] text-slate-500 hover:text-slate-300 hover:border-slate-600 transition-colors"
+            >
+              Admin
+            </Link>
           </div>
         </div>
       </div>
