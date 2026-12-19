@@ -55,7 +55,7 @@ export default function HomePage() {
             </h1>
 
             <p className="mt-5 text-base sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
-              Independent local expertise across a 20-mile radius covering
+              Independent local expertise across 20-mile radius covering
               Nottinghamshire and Derbyshire — paired with instant valuations and a live client
               dashboard that keeps every viewing and milestone in your pocket.
             </p>
@@ -289,7 +289,7 @@ export default function HomePage() {
               {
                 icon: Compass,
                 title: "True NG16 & local focus",
-                desc: "We know the streets, schools, and buyer demand across a 20-mile radius covering Nottinghamshire and Derbyshire.",
+                desc: "We know the streets, schools, and buyer demand across 20-mile radius covering Nottinghamshire and Derbyshire.",
               },
               {
                 icon: Home,

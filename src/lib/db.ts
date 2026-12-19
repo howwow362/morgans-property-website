@@ -15,6 +15,19 @@ export function isDbConfigured(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN?.trim());
 }
 
+// Opening-hours placeholder migration: the live Blob may still hold the old placeholder.
+// Replace ONLY that exact placeholder (case-insensitive) with the new default on read.
+// Any other value Steven saves in /admin is returned unchanged, so custom hours persist.
+const OLD_OFFICE_HOURS_PLACEHOLDER = ["opening", "hours:", "to", "be", "confirmed"].join(" ");
+
+function normalizeSettings(settings: AgencySettings): AgencySettings {
+  const hours = settings.officeHours;
+  if (typeof hours === "string" && hours.trim().toLowerCase() === OLD_OFFICE_HOURS_PLACEHOLDER) {
+    return { ...settings, officeHours: DEFAULT_AGENCY_SETTINGS.officeHours };
+  }
+  return settings;
+}
+
 function buildInitialState(): SiteState {
   return {
     properties: SEED_PROPERTIES,
@@ -46,10 +59,11 @@ export async function readState(): Promise<SiteState> {
     return {
       properties: Array.isArray(parsed.properties) ? parsed.properties : SEED_PROPERTIES,
       enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
-      settings:
+      settings: normalizeSettings(
         parsed.settings && typeof parsed.settings === "object"
           ? { ...DEFAULT_AGENCY_SETTINGS, ...parsed.settings }
-          : DEFAULT_AGENCY_SETTINGS,
+          : DEFAULT_AGENCY_SETTINGS
+      ),
       updatedAt: typeof parsed.updatedAt === "string" ? parsed.updatedAt : new Date().toISOString(),
     };
   } catch {

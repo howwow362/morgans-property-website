@@ -38,7 +38,7 @@ export default function ContactPage() {
             </h1>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">
               Whether you are selling, letting, buying, or just looking for local advice anywhere
-              within a 20-mile radius covering Nottinghamshire and Derbyshire, we&apos;d love to hear from you.
+              within 20-mile radius covering Nottinghamshire and Derbyshire, we&apos;d love to hear from you.
             </p>
           </div>
 

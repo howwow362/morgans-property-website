@@ -77,7 +77,7 @@ export function SiteFooter() {
               Areas Covered
             </h3>
             <p className="text-sm text-slate-400 leading-relaxed">
-              A <span className="text-white font-semibold">20-mile radius covering
+              <span className="text-white font-semibold">20-mile radius covering
               Nottinghamshire &amp; Derbyshire</span>.
             </p>
             <Link

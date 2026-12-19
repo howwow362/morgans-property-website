@@ -26,7 +26,7 @@ export const DEFAULT_AGENCY_SETTINGS: AgencySettings = {
   domain: "morganssales.co.uk",
   phone: "07523 402437",
   email: "stevenmorgan2024@outlook.com",
-  officeHours: "Opening hours: to be confirmed",
+  officeHours: "Monday to Friday 9am – 5pm, Saturday 9am – 12pm",
 };
 
 export const SEED_PROPERTIES: Property[] = [
