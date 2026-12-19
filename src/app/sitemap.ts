@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { readPublicData } from "@/lib/db";
 import { SEED_PROPERTIES } from "@/data/seed";
+import { AREA_TOWNS } from "@/data/areaTowns";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: BASE + "/about", lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: BASE + "/contact", lastModified: now, changeFrequency: "monthly", priority: 0.7 },
   ];
+
+  for (const town of AREA_TOWNS) {
+    pages.push({
+      url: BASE + "/areas/" + town.slug,
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.7,
+    });
+  }
 
   const seen = new Set<string>();
   for (const p of properties) {

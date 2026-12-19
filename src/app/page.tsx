@@ -378,7 +378,7 @@ export default function HomePage() {
               href="/areas"
               className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-900 hover:text-emerald-700"
             >
-              All 6 area guides <ArrowRight className="w-4 h-4" />
+              All areas covered <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
 

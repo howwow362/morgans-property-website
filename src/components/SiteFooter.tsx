@@ -84,8 +84,25 @@ export function SiteFooter() {
               href="/areas"
               className="inline-block mt-3 text-sm font-medium text-lime-300 hover:text-lime-200 transition-colors"
             >
-              View local area guides →
+              View all areas covered →
             </Link>
+            <ul className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-xs text-slate-400">
+              {[
+                ["selston", "Selston"],
+                ["eastwood", "Eastwood"],
+                ["heanor", "Heanor"],
+                ["alfreton", "Alfreton"],
+                ["hucknall", "Hucknall"],
+                ["ripley", "Ripley"],
+                ["mansfield", "Mansfield"],
+              ].map(([slug, name]) => (
+                <li key={slug}>
+                  <Link href={"/areas/" + slug} className="hover:text-white transition-colors">
+                    {name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
 
           <div>
