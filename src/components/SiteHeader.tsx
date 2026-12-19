@@ -65,7 +65,6 @@ const NAV_GROUPS: NavGroup[] = [
       { href: "/hub", label: "Property News & Hub", desc: "Local guides for buyers, sellers & landlords" },
       { href: "/contact", label: "Contact Us", desc: "Get in touch with our team" },
       { href: "/dashboard", label: "Client Portal", desc: "Live seller & landlord dashboard" },
-      { href: "/admin", label: "Staff Admin Panel", desc: "Manage listings & enquiries" },
     ],
   },
 ];

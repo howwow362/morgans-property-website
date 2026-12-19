@@ -2,7 +2,7 @@ import crypto from "crypto";
 import { cookies } from "next/headers";
 
 export const ADMIN_SESSION_COOKIE = "morgans_admin_session";
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_TTL_MS = 2 * 60 * 60 * 1000; // 2 hours max server-side
 
 function getSessionSecret(): string | null {
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
@@ -78,13 +78,21 @@ export async function isAdminAuthenticated(): Promise<boolean> {
   return verifySessionToken(token);
 }
 
-export function getSessionCookieOptions(maxAgeSeconds = Math.floor(SESSION_TTL_MS / 1000)) {
+/**
+ * Session-only cookie: no maxAge / expires, so closing the browser always clears it.
+ * The signed token itself also expires server-side after SESSION_TTL_MS (2 hours).
+ */
+export function getSessionCookieOptions() {
   return {
     name: ADMIN_SESSION_COOKIE,
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax" as const,
     path: "/",
-    maxAge: maxAgeSeconds,
   };
+}
+
+/** Options used to delete the admin cookie on logout. */
+export function getClearSessionCookieOptions() {
+  return { ...getSessionCookieOptions(), maxAge: 0 };
 }

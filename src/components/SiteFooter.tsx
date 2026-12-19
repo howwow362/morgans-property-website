@@ -39,7 +39,7 @@ export function SiteFooter() {
                     {settings.phone}
                   </a>
                 ) : (
-                  <span className="text-slate-400">Office telephone — set in /admin</span>
+                  <span className="text-slate-400">Office telephone</span>
                 )}
               </p>
               <p className="flex items-center gap-2 text-slate-300">
@@ -49,7 +49,7 @@ export function SiteFooter() {
                     {settings.email}
                   </a>
                 ) : (
-                  <span className="text-slate-400">Office email — set in /admin</span>
+                  <span className="text-slate-400">Office email</span>
                 )}
               </p>
               <p className="flex items-center gap-2 text-slate-400 text-xs pt-1">
@@ -97,7 +97,6 @@ export function SiteFooter() {
               <li><Link href="/about" className="hover:text-white transition-colors">About Morgan&apos;s Property</Link></li>
               <li><Link href="/hub" className="hover:text-white transition-colors">Property News &amp; Hub</Link></li>
               <li><Link href="/contact" className="hover:text-white transition-colors">Contact Us</Link></li>
-              <li><Link href="/admin" className="text-lime-300 hover:text-lime-200 transition-colors font-medium">Staff Admin Panel</Link></li>
             </ul>
           </div>
         </div>
@@ -125,7 +124,6 @@ export function SiteFooter() {
 
           <div className="mt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-500">
             <p>© {new Date().getFullYear()} Morgan&apos;s Property ({settings.domain}). All rights reserved.</p>
-            <p>Property listings and photos can be managed in /admin.</p>
           </div>
         </div>
       </div>

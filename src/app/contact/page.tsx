@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { CheckCircle2, Clock, Mail, MapPin, Phone } from "lucide-react";
 import { usePropertyStore } from "@/lib/store";
@@ -65,7 +64,7 @@ export default function ContactPage() {
               <div>
                 <p className="font-semibold text-slate-950">Telephone</p>
                 <p className="text-slate-600">
-                  {settings.phone || "Add your office phone number in /admin"}
+                  {settings.phone || "Please call our office"}
                 </p>
               </div>
             </div>
@@ -74,7 +73,7 @@ export default function ContactPage() {
               <div>
                 <p className="font-semibold text-slate-950">Email</p>
                 <p className="text-slate-600">
-                  {settings.email || "Add your business email in /admin"}
+                  {settings.email || "Please use the form below"}
                 </p>
               </div>
             </div>
@@ -98,11 +97,8 @@ export default function ContactPage() {
                   Message received!
                 </p>
                 <p className="text-sm text-emerald-900">
-                  Thank you, {name}. Your enquiry has been saved and can be reviewed in the{" "}
-                  <Link href="/admin" className="underline font-semibold">
-                    Admin Panel
-                  </Link>
-                  .
+                  Thank you, {name}. Thank you for getting in touch. Your enquiry has been
+                  received and a member of our team will be in touch shortly.
                 </p>
               </div>
             ) : (

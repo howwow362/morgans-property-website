@@ -54,7 +54,7 @@ export default function PropertyDetailPage() {
       <div className="max-w-4xl mx-auto px-4 py-20 text-center">
         <h1 className="text-2xl font-bold text-slate-950">Property not found</h1>
         <p className="text-slate-600 mt-2">
-          This listing may have been removed or updated in the admin panel.
+          This listing may have been removed or is no longer available. Please browse our other properties.
         </p>
         <Link
           href="/properties"
@@ -116,7 +116,7 @@ export default function PropertyDetailPage() {
           <div className="flex items-center gap-2">
             {property.isSample && (
               <span className="px-3 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">
-                Sample Listing — replace via /admin
+                Sample Listing
               </span>
             )}
             <button
@@ -365,12 +365,8 @@ export default function PropertyDetailPage() {
                     Viewing request received!
                   </p>
                   <p className="text-xs text-emerald-900 leading-relaxed">
-                    Thank you, {name}. Your viewing enquiry for {property.title} has been logged
-                    and is now visible in the{" "}
-                    <Link href="/admin" className="underline font-semibold">
-                      Admin Panel
-                    </Link>
-                    .
+                    Thank you, {name}. Your viewing enquiry for {property.title} has been
+                    received and a member of our team will contact you shortly to confirm.
                   </p>
                 </div>
               ) : (

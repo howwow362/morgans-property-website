@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Building2,
@@ -14,9 +14,11 @@ import {
   Settings,
   Trash2,
   Users,
+  FileText,
 } from "lucide-react";
 import { usePropertyStore } from "@/lib/store";
 import { AdminClientsPanel } from "@/components/AdminClientsPanel";
+import { AdminDocumentsPanel } from "@/components/AdminDocumentsPanel";
 import { Property, PropertyStatus, PropertyType } from "@/lib/types";
 import { formatGBP } from "@/lib/calculators";
 
@@ -55,7 +57,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [tab, setTab] = useState<"listings" | "enquiries" | "clients" | "settings">("listings");
+  const [tab, setTab] = useState<"listings" | "enquiries" | "clients" | "documents" | "settings">("listings");
   const [showAddForm, setShowAddForm] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -94,6 +96,7 @@ export default function AdminPage() {
   const [officeHours, setOfficeHours] = useState(settings.officeHours);
   const [location, setLocation] = useState(settings.location);
   const [savedBanner, setSavedBanner] = useState(false);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
 
   useEffect(() => {
     setPhone(settings.phone);
@@ -139,6 +142,7 @@ export default function AdminPage() {
         return;
       }
       setPasswordInput("");
+      setSessionNotice(null);
       setAuthState("authenticated");
       await loadEnquiries().catch(() => {});
     } catch {
@@ -152,6 +156,78 @@ export default function AdminPage() {
     await fetch("/api/admin/logout", { method: "POST" }).catch(() => {});
     setAuthState("unauthenticated");
   };
+
+  // Auto-logout when leaving /admin: on page hide/close/refresh (pagehide) and when
+  // navigating to another page inside the site (React unmount).
+  const authedRef = useRef(false);
+  useEffect(() => {
+    authedRef.current = authState === "authenticated";
+  }, [authState]);
+
+  const sendLogoutBeacon = useCallback(() => {
+    if (!authedRef.current) return;
+    let sent = false;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
+        sent = navigator.sendBeacon("/api/admin/logout");
+      }
+    } catch {
+      sent = false;
+    }
+    if (!sent) {
+      fetch("/api/admin/logout", { method: "POST", keepalive: true }).catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPageHide = () => sendLogoutBeacon();
+    const onPageShow = (e: PageTransitionEvent) => {
+      // Restored from the back/forward cache: re-check the session.
+      if (e.persisted) {
+        fetch("/api/admin/session", { cache: "no-store" })
+          .then((r) => r.json())
+          .then((d: { authenticated?: boolean }) => {
+            if (!d.authenticated) {
+              setSessionNotice("You were signed out of the admin panel. Please sign in again.");
+              setAuthState("unauthenticated");
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      sendLogoutBeacon();
+    };
+  }, [sendLogoutBeacon]);
+
+  // 15-minute inactivity auto-logout while signed in on /admin.
+  useEffect(() => {
+    if (authState !== "authenticated") return;
+    const IDLE_MS = 15 * 60 * 1000;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expire = () => {
+      authedRef.current = false;
+      fetch("/api/admin/logout", { method: "POST", keepalive: true }).catch(() => {});
+      setSessionNotice("You were signed out after 15 minutes of inactivity. Please sign in again.");
+      setPasswordInput("");
+      setAuthState("unauthenticated");
+    };
+    const reset = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(expire, IDLE_MS);
+    };
+    const events: (keyof WindowEventMap)[] = ["mousemove", "mousedown", "keydown", "scroll", "touchstart", "click"];
+    events.forEach((ev) => window.addEventListener(ev, reset, { passive: true }));
+    reset();
+    return () => {
+      if (timer) clearTimeout(timer);
+      events.forEach((ev) => window.removeEventListener(ev, reset));
+    };
+  }, [authState]);
 
   const runAction = async (fn: () => Promise<unknown>) => {
     setActionError(null);
@@ -252,6 +328,12 @@ export default function AdminPage() {
               Morgan&apos;s Property
             </p>
             <h1 className="text-2xl font-bold text-slate-950">Staff Sign In</h1>
+            {sessionNotice && (
+              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 font-medium text-left">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{sessionNotice}</span>
+              </div>
+            )}
             <p className="text-xs text-slate-500">
               Sign in to manage live listings, prices, enquiries, and office contact settings.
             </p>
@@ -323,6 +405,7 @@ export default function AdminPage() {
                 { id: "listings", label: `Listings (${properties.length})`, icon: Building2 },
                 { id: "enquiries", label: `Leads (${enquiries.length})`, icon: Inbox },
                 { id: "clients", label: "Clients", icon: Users },
+                { id: "documents", label: "Documents", icon: FileText },
                 { id: "settings", label: "Contact Settings", icon: Settings },
               ] as const
             ).map((t) => (
@@ -792,6 +875,9 @@ export default function AdminPage() {
 
         {/* TAB: CLIENT PORTAL ACCOUNTS */}
         {tab === "clients" && <AdminClientsPanel properties={properties} />}
+
+        {/* TAB: DOCUMENTS (branded PDF library) */}
+        {tab === "documents" && <AdminDocumentsPanel properties={properties} settings={settings} />}
 
         {/* TAB 3: AGENCY CONTACT SETTINGS */}
         {tab === "settings" && (
