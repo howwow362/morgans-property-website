@@ -53,12 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: "areas",
     label: "Areas",
     items: [
-      { href: "/areas#selston", label: "Selston (NG16)", desc: "Our home base · M1 J27 & J28" },
-      { href: "/areas#eastwood", label: "Eastwood (NG16)", desc: "Market town & fast Nottingham links" },
-      { href: "/areas#heanor", label: "Heanor (DE75)", desc: "Beside Shipley Country Park" },
-      { href: "/areas#alfreton", label: "Alfreton (DE55)", desc: "Rail & A38 commuter hub" },
-      { href: "/areas#kirkby-in-ashfield", label: "Kirkby-in-Ashfield (NG17)", desc: "Robin Hood Line & Sherwood trails" },
-      { href: "/areas#hucknall", label: "Hucknall (NG15)", desc: "Direct NET tram & rail to Nottingham" },
+      { href: "/areas", label: "20-mile radius from Ball Hill, Heanor", desc: "Our coverage across Nottinghamshire & Derbyshire" },
       { href: "/areas", label: "All Area Guides →", desc: "Compare neighbourhoods side by side" },
     ],
   },

@@ -5,7 +5,7 @@ import { AREA_GUIDES } from "@/data/seed";
 export const metadata = {
   title: "Local Area Guides",
   description:
-    "Explore Selston, Eastwood, Heanor, Alfreton, Kirkby-in-Ashfield, and Hucknall with Morgan's Property.",
+    "Morgan's Property covers a 20-mile radius from Ball Hill, Heanor across Nottinghamshire & Derbyshire. Explore our local area guides.",
 };
 
 export default function AreasPage() {
@@ -20,8 +20,8 @@ export default function AreasPage() {
             Nottinghamshire &amp; Derbyshire Border Area Guides
           </h1>
           <p className="text-sm sm:text-base text-slate-600 mt-2">
-            From our home base in Selston (NG16) across Eastwood, Heanor, Alfreton,
-            Kirkby-in-Ashfield, and Hucknall.
+            Covering a 20-mile radius from Ball Hill, Heanor across Nottinghamshire &amp;
+            Derbyshire. Explore our local area guides below.
           </p>
         </div>
 

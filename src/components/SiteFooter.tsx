@@ -76,14 +76,16 @@ export function SiteFooter() {
             <h3 className="text-white font-semibold text-sm uppercase tracking-wider mb-4">
               Areas Covered
             </h3>
-            <ul className="space-y-2.5 text-sm">
-              <li><Link href="/areas#selston" className="hover:text-white transition-colors">Selston (NG16)</Link></li>
-              <li><Link href="/areas#eastwood" className="hover:text-white transition-colors">Eastwood (NG16)</Link></li>
-              <li><Link href="/areas#heanor" className="hover:text-white transition-colors">Heanor (DE75)</Link></li>
-              <li><Link href="/areas#alfreton" className="hover:text-white transition-colors">Alfreton (DE55)</Link></li>
-              <li><Link href="/areas#kirkby-in-ashfield" className="hover:text-white transition-colors">Kirkby-in-Ashfield (NG17)</Link></li>
-              <li><Link href="/areas#hucknall" className="hover:text-white transition-colors">Hucknall (NG15)</Link></li>
-            </ul>
+            <p className="text-sm text-slate-400 leading-relaxed">
+              Covering a <span className="text-white font-semibold">20-mile radius from Ball Hill, Heanor</span> across
+              Nottinghamshire &amp; Derbyshire.
+            </p>
+            <Link
+              href="/areas"
+              className="inline-block mt-3 text-sm font-medium text-lime-300 hover:text-lime-200 transition-colors"
+            >
+              View local area guides →
+            </Link>
           </div>
 
           <div>

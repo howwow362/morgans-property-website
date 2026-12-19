@@ -64,7 +64,7 @@ export default function AboutPage() {
                   <p className="text-xs font-semibold text-emerald-800">Founder &amp; Director</p>
                   <p className="text-xs text-slate-600 mt-1.5 leading-relaxed">
                     Nottinghamshire property investor and refurbishment specialist with deep local
-                    knowledge across Selston, Eastwood, Heanor, and surrounding commuter towns.
+                    knowledge across a 20-mile radius from Ball Hill, Heanor.
                   </p>
                 </div>
               </div>
