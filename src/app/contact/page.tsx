@@ -38,7 +38,7 @@ export default function ContactPage() {
             </h1>
             <p className="text-sm text-slate-600 mt-2 leading-relaxed">
               Whether you are selling, letting, buying, or just looking for local advice anywhere
-              within a 20-mile radius of Ball Hill, Heanor, we&apos;d love to hear from you.
+              within a 20-mile radius covering Nottinghamshire and Derbyshire, we&apos;d love to hear from you.
             </p>
           </div>
 
@@ -47,7 +47,7 @@ export default function ContactPage() {
               <MapPin className="w-5 h-5 text-emerald-800 shrink-0 mt-0.5" />
               <div>
                 <p className="font-semibold text-slate-950">Area Covered</p>
-                <p className="text-slate-600">20-mile radius from Ball Hill, Heanor</p>
+                <p className="text-slate-600">20-mile radius · Nottinghamshire &amp; Derbyshire</p>
                 <p className="text-slate-500 text-xs mt-0.5">Based at {settings.location}</p>
               </div>
             </div>

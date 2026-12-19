@@ -77,8 +77,8 @@ export function SiteFooter() {
               Areas Covered
             </h3>
             <p className="text-sm text-slate-400 leading-relaxed">
-              Covering a <span className="text-white font-semibold">20-mile radius from Ball Hill, Heanor</span> across
-              Nottinghamshire &amp; Derbyshire.
+              Covering a <span className="text-white font-semibold">20-mile radius covering
+              Nottinghamshire &amp; Derbyshire</span>.
             </p>
             <Link
               href="/areas"

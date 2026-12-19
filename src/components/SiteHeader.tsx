@@ -53,7 +53,7 @@ const NAV_GROUPS: NavGroup[] = [
     id: "areas",
     label: "Areas",
     items: [
-      { href: "/areas", label: "20-mile radius from Ball Hill, Heanor", desc: "Our coverage across Nottinghamshire & Derbyshire" },
+      { href: "/areas", label: "20-mile radius · Nottinghamshire & Derbyshire", desc: "Our coverage across Nottinghamshire & Derbyshire" },
       { href: "/areas", label: "All Area Guides →", desc: "Compare neighbourhoods side by side" },
     ],
   },

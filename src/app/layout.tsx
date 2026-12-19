@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     template: "%s | Morgan's Property",
   },
   description:
-    "Independent estate and letting agents based in Selston, Nottinghamshire (NG16). Property sales, lettings, instant valuations, and live client sales progression covering a 20-mile radius from Ball Hill, Heanor across Nottinghamshire & Derbyshire.",
+    "Independent estate and letting agents based in Selston, Nottinghamshire (NG16). Property sales, lettings, instant valuations, and live client sales progression across a 20-mile radius covering Nottinghamshire and Derbyshire.",
   metadataBase: new URL("https://morganssales.co.uk"),
   openGraph: {
     title: "Morgan's Property | Estate & Letting Agents in Selston & Nottinghamshire",
