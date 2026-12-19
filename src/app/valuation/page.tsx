@@ -32,7 +32,7 @@ function computeIndicativeRange(type: string, beds: number, condition: string) {
 }
 
 export default function ValuationPage() {
-  const { addEnquiry } = usePropertyStore();
+  const { addEnquiry, settings } = usePropertyStore();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
 
   const [postcode, setPostcode] = useState("");
@@ -45,12 +45,16 @@ export default function ValuationPage() {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [notes, setNotes] = useState("");
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   const estimate = computeIndicativeRange(propertyType, bedrooms, condition);
 
-  const handleFinish = (e: React.FormEvent) => {
+  const handleFinish = async (e: React.FormEvent) => {
     e.preventDefault();
-    addEnquiry({
+    setSendError(null);
+    setSending(true);
+    const saved = await addEnquiry({
       type: "valuation",
       name,
       email,
@@ -64,7 +68,12 @@ export default function ValuationPage() {
       message: notes,
       estimatedRange: `${formatGBP(estimate.low)} – ${formatGBP(estimate.high)}`,
     });
-    setStep(4);
+    setSending(false);
+    if (saved) {
+      setStep(4);
+    } else {
+      setSendError("Could not send your valuation request just now. Please try again, or call us on " + settings.phone + ".");
+    }
   };
 
   return (
@@ -347,11 +356,17 @@ export default function ValuationPage() {
                 </button>
                 <button
                   type="submit"
-                  className="flex-1 h-12 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm cursor-pointer"
+                  disabled={sending}
+                  className="flex-1 h-12 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold text-sm cursor-pointer"
                 >
-                  Show My Instant Valuation
+                  {sending ? "Sending…" : "Show My Instant Valuation"}
                 </button>
               </div>
+              {sendError && (
+                <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
+                  {sendError}
+                </div>
+              )}
             </form>
           )}
 

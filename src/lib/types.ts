@@ -104,3 +104,44 @@ export interface HubArticle {
   image: string;
   sections: { heading: string; body: string }[];
 }
+
+// ---- Client Portal ----
+export type ClientViewingStatus = "Confirmed" | "Completed" | "Cancelled";
+
+export interface ClientViewing {
+  id: string;
+  date: string;
+  viewer: string;
+  status: ClientViewingStatus;
+  feedback: string;
+}
+
+export interface ClientDocument {
+  id: string;
+  name: string;
+  type: string;
+  updated: string;
+  url?: string;
+}
+
+/** Stored client portal account. `pinHash` must never leave the server. */
+export interface ClientAccount {
+  id: string;
+  name: string;
+  email: string;
+  pinHash: string;
+  propertySlug?: string;
+  propertyTitle: string;
+  propertyPrice: string;
+  onlineViews: number;
+  viewsTrend?: string;
+  progressionStage: number;
+  progressionNotes: string[];
+  viewings: ClientViewing[];
+  documents: ClientDocument[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Client account as returned to admin/client APIs (no pinHash). */
+export type PublicClientAccount = Omit<ClientAccount, "pinHash">;

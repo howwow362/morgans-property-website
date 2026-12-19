@@ -17,6 +17,36 @@ const headingFont = Work_Sans({
   variable: "--font-work-sans",
 });
 
+const businessJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "RealEstateAgent",
+  name: "Morgan's Property",
+  url: "https://morganssales.co.uk",
+  telephone: "07523 402437",
+  email: "stevenmorgan2024@outlook.com",
+  areaServed: "Nottinghamshire and Derbyshire",
+  address: {
+    "@type": "PostalAddress",
+    addressLocality: "Selston",
+    addressRegion: "Nottinghamshire",
+    addressCountry: "GB",
+  },
+  openingHoursSpecification: [
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
+      opens: "09:00",
+      closes: "17:00",
+    },
+    {
+      "@type": "OpeningHoursSpecification",
+      dayOfWeek: "Saturday",
+      opens: "09:00",
+      closes: "12:00",
+    },
+  ],
+};
+
 export const metadata: Metadata = {
   title: {
     default: "Morgan's Property | Estate & Letting Agents in Selston & Nottinghamshire",
@@ -25,6 +55,7 @@ export const metadata: Metadata = {
   description:
     "Independent estate and letting agents based in Selston, Nottinghamshire (NG16). Property sales, lettings, instant valuations, and live client sales progression across 20-mile radius covering Nottinghamshire and Derbyshire.",
   metadataBase: new URL("https://morganssales.co.uk"),
+  alternates: { canonical: "./" },
   openGraph: {
     title: "Morgan's Property | Estate & Letting Agents in Selston & Nottinghamshire",
     description:
@@ -38,6 +69,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en-GB" className={`${bodyFont.variable} ${headingFont.variable}`}>
+      <head>
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(businessJsonLd).replace(/</g, "\\u003c") }}
+        />
+      </head>
       <body className="min-h-screen flex flex-col bg-white text-slate-900">
         <PropertyStoreProvider>
           <SiteHeader />

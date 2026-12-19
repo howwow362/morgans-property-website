@@ -12,17 +12,26 @@ export default function ContactPage() {
   const [phone, setPhone] = useState("");
   const [message, setMessage] = useState("");
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    addEnquiry({
+    setSendError(null);
+    setSending(true);
+    const saved = await addEnquiry({
       type: "contact",
       name,
       email,
       phone,
       message,
     });
-    setSent(true);
+    setSending(false);
+    if (saved) {
+      setSent(true);
+    } else {
+      setSendError("Could not send your message just now. Please try again, or call us on " + settings.phone + ".");
+    }
   };
 
   return (
@@ -98,6 +107,11 @@ export default function ContactPage() {
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="mt-5 space-y-4">
+                {sendError && (
+                  <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
+                    {sendError}
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -150,9 +164,10 @@ export default function ContactPage() {
                 </div>
                 <button
                   type="submit"
+                  disabled={sending}
                   className="w-full h-12 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm cursor-pointer"
                 >
-                  Send Message
+                  {sending ? "Sending…" : "Send Message"}
                 </button>
               </form>
             )}

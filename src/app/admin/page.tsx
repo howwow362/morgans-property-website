@@ -13,8 +13,10 @@ import {
   RotateCcw,
   Settings,
   Trash2,
+  Users,
 } from "lucide-react";
 import { usePropertyStore } from "@/lib/store";
+import { AdminClientsPanel } from "@/components/AdminClientsPanel";
 import { Property, PropertyStatus, PropertyType } from "@/lib/types";
 import { formatGBP } from "@/lib/calculators";
 
@@ -53,7 +55,7 @@ export default function AdminPage() {
   const [loginError, setLoginError] = useState<string | null>(null);
   const [loggingIn, setLoggingIn] = useState(false);
 
-  const [tab, setTab] = useState<"listings" | "enquiries" | "settings">("listings");
+  const [tab, setTab] = useState<"listings" | "enquiries" | "clients" | "settings">("listings");
   const [showAddForm, setShowAddForm] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -320,6 +322,7 @@ export default function AdminPage() {
               [
                 { id: "listings", label: `Listings (${properties.length})`, icon: Building2 },
                 { id: "enquiries", label: `Leads (${enquiries.length})`, icon: Inbox },
+                { id: "clients", label: "Clients", icon: Users },
                 { id: "settings", label: "Contact Settings", icon: Settings },
               ] as const
             ).map((t) => (
@@ -786,6 +789,9 @@ export default function AdminPage() {
             )}
           </div>
         )}
+
+        {/* TAB: CLIENT PORTAL ACCOUNTS */}
+        {tab === "clients" && <AdminClientsPanel properties={properties} />}
 
         {/* TAB 3: AGENCY CONTACT SETTINGS */}
         {tab === "settings" && (

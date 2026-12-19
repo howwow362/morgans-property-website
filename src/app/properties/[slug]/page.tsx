@@ -33,7 +33,7 @@ const EPC_COLORS: Record<string, string> = {
 
 export default function PropertyDetailPage() {
   const { slug } = useParams<{ slug: string }>();
-  const { properties, favourites, toggleFavourite, addEnquiry } = usePropertyStore();
+  const { properties, favourites, toggleFavourite, addEnquiry, settings } = usePropertyStore();
   const property = properties.find((p) => p.slug === slug);
 
   const [mediaTab, setMediaTab] = useState<"photos" | "floorplan" | "map">("photos");
@@ -46,6 +46,8 @@ export default function PropertyDetailPage() {
   const [preferredDate, setPreferredDate] = useState("");
   const [message, setMessage] = useState("");
   const [submitted, setSubmitted] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   if (!property) {
     return (
@@ -75,9 +77,12 @@ export default function PropertyDetailPage() {
   const bbox = `${property.lng - 0.015},${property.lat - 0.01},${property.lng + 0.015},${property.lat + 0.01}`;
   const osmUrl = `https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${property.lat},${property.lng}`;
 
-  const handleEnquiry = (e: React.FormEvent) => {
+  const handleEnquiry = async (e: React.FormEvent) => {
     e.preventDefault();
-    addEnquiry({
+    if (!property) return;
+    setSendError(null);
+    setSending(true);
+    const saved = await addEnquiry({
       type: "viewing",
       name,
       email,
@@ -87,7 +92,12 @@ export default function PropertyDetailPage() {
       preferredDate,
       message,
     });
-    setSubmitted(true);
+    setSending(false);
+    if (saved) {
+      setSubmitted(true);
+    } else {
+      setSendError("Could not send your viewing request just now. Please try again, or call us on " + settings.phone + ".");
+    }
   };
 
   return (
@@ -428,11 +438,17 @@ export default function PropertyDetailPage() {
                       className="w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-700"
                     />
                   </div>
+                  {sendError && (
+                    <div role="alert" className="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
+                      {sendError}
+                    </div>
+                  )}
                   <button
                     type="submit"
-                    className="w-full h-11 rounded-xl bg-emerald-900 hover:bg-emerald-800 text-white font-semibold text-sm transition-colors cursor-pointer"
+                    disabled={sending}
+                    className="w-full h-11 rounded-xl bg-emerald-900 hover:bg-emerald-800 disabled:opacity-60 text-white font-semibold text-sm transition-colors cursor-pointer"
                   >
-                    Request Viewing
+                    {sending ? "Sending…" : "Request Viewing"}
                   </button>
                   <a
                     href="tel:+447523402437"

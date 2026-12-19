@@ -1,6 +1,6 @@
 import { get, put } from "@vercel/blob";
 import { DEFAULT_AGENCY_SETTINGS, SEED_PROPERTIES } from "@/data/seed";
-import { AgencySettings, Enquiry, Property } from "@/lib/types";
+import { AgencySettings, ClientAccount, Enquiry, Property } from "@/lib/types";
 
 const STATE_PATHNAME = "morgans-property-state.json";
 
@@ -8,6 +8,8 @@ export interface SiteState {
   properties: Property[];
   enquiries: Enquiry[];
   settings: AgencySettings;
+  /** Client portal accounts (private — never exposed via /api/data). Optional in older Blob JSON. */
+  clients: ClientAccount[];
   updatedAt: string;
 }
 
@@ -33,6 +35,7 @@ function buildInitialState(): SiteState {
     properties: SEED_PROPERTIES,
     enquiries: [],
     settings: DEFAULT_AGENCY_SETTINGS,
+    clients: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -59,6 +62,7 @@ export async function readState(): Promise<SiteState> {
     return {
       properties: Array.isArray(parsed.properties) ? parsed.properties : SEED_PROPERTIES,
       enquiries: Array.isArray(parsed.enquiries) ? parsed.enquiries : [],
+      clients: Array.isArray(parsed.clients) ? parsed.clients : [],
       settings: normalizeSettings(
         parsed.settings && typeof parsed.settings === "object"
           ? { ...DEFAULT_AGENCY_SETTINGS, ...parsed.settings }
