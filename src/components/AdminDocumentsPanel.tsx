@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Download,
+  Eye,
   FileText,
   Mail,
   Printer,
@@ -20,6 +21,7 @@ import {
   documentFileName,
   generateDocumentPdf,
 } from "@/lib/agencyDocuments";
+import { DocumentPreviewModal, DocumentPreviewState } from "@/components/DocumentPreviewModal";
 
 const EMPTY: DocPrefill = {
   clientName: "",
@@ -73,6 +75,37 @@ export function AdminDocumentsPanel({
   const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
   const [stageFilter, setStageFilter] = useState<DocStageId | "all">("all");
   const [search, setSearch] = useState("");
+  const [preview, setPreview] = useState<(DocumentPreviewState & { template: DocTemplate }) | null>(null);
+
+  const closePreview = useCallback(() => {
+    setPreview((prev) => {
+      if (prev) {
+        const url = prev.url;
+        setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      }
+      return null;
+    });
+  }, []);
+
+  const openPreview = async (template: DocTemplate) => {
+    setBusyId(template.id + ":view");
+    setMessage(null);
+    try {
+      const blob = await buildBlob(template);
+      const url = URL.createObjectURL(blob);
+      setPreview({
+        template,
+        title: template.title,
+        url,
+        filename: documentFileName(template, data),
+        emailLabel: template.stage === "staff-onboarding" ? "Email to Staff" : "Email to Client",
+      });
+    } catch (err) {
+      setMessage({ kind: "error", text: err instanceof Error ? err.message : "Could not generate the preview." });
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -401,6 +434,16 @@ export function AdminDocumentsPanel({
                   <button
                     type="button"
                     disabled={busyId !== null}
+                    onClick={() => openPreview(doc)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-lime-400 hover:bg-lime-300 disabled:opacity-60 text-emerald-950 text-xs font-semibold cursor-pointer"
+                    data-testid="doc-open-button"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                    {busyId === doc.id + ":view" ? "Opening…" : "Open"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busyId !== null}
                     onClick={() => run(doc, "download")}
                     className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-900 hover:bg-emerald-800 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
                   >
@@ -431,6 +474,15 @@ export function AdminDocumentsPanel({
           </div>
         </div>
       ))}
+
+      {preview && (
+        <DocumentPreviewModal
+          preview={preview}
+          onClose={closePreview}
+          onDownload={() => run(preview.template, "download")}
+          onEmail={() => run(preview.template, "email")}
+        />
+      )}
     </div>
   );
 }
