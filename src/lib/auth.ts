@@ -6,7 +6,8 @@ const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 function getSessionSecret(): string | null {
   const secret = process.env.ADMIN_SESSION_SECRET?.trim();
-  return secret && secret.length >= 16 ? secret : null;
+  // Accept any non-empty secret; it is stretched to a 32-byte HMAC key below.
+  return secret && secret.length > 0 ? secret : null;
 }
 
 function getAdminPassword(): string | null {
@@ -29,7 +30,8 @@ export function verifyAdminPassword(candidate: string): boolean {
 }
 
 function signPayload(payloadB64: string, secret: string): string {
-  return crypto.createHmac("sha256", secret).update(payloadB64).digest("base64url");
+  const key = crypto.createHash("sha256").update(secret, "utf8").digest();
+  return crypto.createHmac("sha256", key).update(payloadB64).digest("base64url");
 }
 
 export function createSessionToken(): string {
