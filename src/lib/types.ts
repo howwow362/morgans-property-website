@@ -26,7 +26,7 @@ export interface Property {
   town: string;
   postcode: string;
   price: number;
-  priceQualifier: "Offers Over" | "Guide Price" | "OIRO" | "Asking Price" | "PCM" | "Sold For";
+  priceQualifier: "Offers Over" | "Offers in the Region of" | "Guide Price" | "OIRO" | "Asking Price" | "PCM" | "Sold For";
   category: PropertyCategory;
   status: PropertyStatus;
   soldDate?: string;

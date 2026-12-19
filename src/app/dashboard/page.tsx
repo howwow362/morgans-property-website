@@ -151,7 +151,7 @@ export default function ClientDashboardPage() {
               54 Victoria Road, Selston, NG16 6AR
             </h1>
             <p className="text-xs sm:text-sm text-emerald-200 mt-1">
-              Offers Over £239,950 · Demo progression view
+              Offers in the Region of £225,000 · Demo progression view
             </p>
           </div>
 
