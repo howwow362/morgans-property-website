@@ -22,6 +22,8 @@ import { usePropertyStore } from "@/lib/store";
 import { formatGBP } from "@/lib/calculators";
 import { InteractiveFloorplan } from "@/components/InteractiveFloorplan";
 import { PropertyCalculators } from "@/components/PropertyCalculators";
+import { PropertyShareActions } from "@/components/PropertyShareActions";
+import { PrintBrochure } from "@/components/PrintBrochure";
 
 const EPC_COLORS: Record<string, string> = {
   A: "bg-emerald-700 text-white",
@@ -101,7 +103,9 @@ export default function PropertyDetailPage() {
   };
 
   return (
-    <div className="bg-slate-50 min-h-screen pb-20">
+    <>
+    <PrintBrochure property={property} settings={settings} priceText={priceText} />
+    <div className="property-detail-page bg-slate-50 min-h-screen pb-20">
       {/* Top breadcrumb */}
       <div className="bg-white border-b border-slate-200">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -119,6 +123,13 @@ export default function PropertyDetailPage() {
                 Sample Listing
               </span>
             )}
+            <PropertyShareActions
+              title={property.title}
+              priceText={priceText}
+              priceQualifier={
+                property.category === "rent" || property.status === "Sold" ? undefined : property.priceQualifier
+              }
+            />
             <button
               type="button"
               onClick={() => toggleFavourite(property.id)}
@@ -511,5 +522,6 @@ export default function PropertyDetailPage() {
         </div>
       )}
     </div>
+    </>
   );
 }
