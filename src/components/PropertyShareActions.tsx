@@ -162,7 +162,84 @@ export function PropertyShareActions({ title, priceText, priceQualifier }: Prope
     }
   };
 
-  const handlePrint = () => {
+  const [preparing, setPreparing] = useState(false);
+
+  /**
+   * Loads and decodes every image in the print brochure (logo, cover photo, ALL gallery
+   * photos and the floorplan) before the print dialog opens, so no photo is missing from
+   * the printout. Each image has its own timeout, so one bad URL can never hang printing.
+   */
+  const preloadBrochureImages = async (timeoutMs = 12000) => {
+    const els = Array.from(document.querySelectorAll<HTMLImageElement>(".print-brochure img"));
+    const urls = new Set<string>();
+    els.forEach((img) => {
+      img.loading = "eager";
+      const src = img.getAttribute("src");
+      if (src) urls.add(img.src || src);
+    });
+
+    const withTimeout = <T,>(p: Promise<T>, ms: number) =>
+      Promise.race([p, new Promise<void>((res) => setTimeout(res, ms))]);
+
+    const loadUrl = (src: string) =>
+      new Promise<void>((resolve) => {
+        const im = new Image();
+        im.decoding = "sync";
+        let done = false;
+        const finish = () => {
+          if (!done) {
+            done = true;
+            resolve();
+          }
+        };
+        const timer = setTimeout(finish, timeoutMs);
+        im.onload = () => {
+          const dec = typeof im.decode === "function" ? im.decode().catch(() => undefined) : Promise.resolve();
+          dec.then(() => {
+            clearTimeout(timer);
+            finish();
+          });
+        };
+        im.onerror = () => {
+          clearTimeout(timer);
+          finish();
+        };
+        im.src = src;
+        if (im.complete && im.naturalWidth > 0) im.onload(new Event("load"));
+      });
+
+    const decodeEl = async (img: HTMLImageElement) => {
+      try {
+        if (!img.complete) {
+          await withTimeout(
+            new Promise<void>((res) => {
+              img.addEventListener("load", () => res(), { once: true });
+              img.addEventListener("error", () => res(), { once: true });
+            }),
+            timeoutMs
+          );
+        }
+        if (typeof img.decode === "function") await withTimeout(img.decode().catch(() => undefined), timeoutMs);
+      } catch {
+        /* never block printing */
+      }
+    };
+
+    await Promise.all([...Array.from(urls).map(loadUrl), ...els.map(decodeEl)]);
+    // Give the browser a frame to paint the decoded images.
+    await new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
+  };
+
+  const handlePrint = async () => {
+    if (preparing) return;
+    setPreparing(true);
+    try {
+      await preloadBrochureImages();
+    } catch {
+      /* print anyway */
+    } finally {
+      setPreparing(false);
+    }
     window.print();
   };
 
@@ -173,9 +250,16 @@ export function PropertyShareActions({ title, priceText, priceQualifier }: Prope
 
   return (
     <>
-      <button type="button" onClick={handlePrint} className={`${BTN} no-print`} aria-label="Print this property">
+      <button
+        type="button"
+        onClick={handlePrint}
+        disabled={preparing}
+        aria-busy={preparing}
+        className={`${BTN} no-print ${preparing ? "opacity-70 cursor-wait" : ""}`}
+        aria-label="Print this property"
+      >
         <Printer className="w-4 h-4" aria-hidden="true" />
-        Print
+        {preparing ? "Preparing brochure..." : "Print"}
       </button>
 
       <div ref={rootRef} className="relative no-print">
