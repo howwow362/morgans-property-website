@@ -39,3 +39,326 @@ h1, h2, h3, h4, h5, h6 {
   z-index: -1;
   border-radius: 4px;
 }
+/* Print-only A4 property brochure (hidden on screen) */
+.print-brochure {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  /* Only restyle printing on property detail pages */
+  body:has(.property-detail-page) {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Hide all website chrome so the printout is a clean office property sheet */
+  body:has(.property-detail-page) > header,
+  body:has(.property-detail-page) > footer,
+  body:has(.property-detail-page) .property-detail-page,
+  .no-print {
+    display: none !important;
+  }
+
+  body:has(.property-detail-page) .print-brochure {
+    display: block !important;
+    color: #0f172a;
+    background: #ffffff;
+    font-size: 10pt;
+    line-height: 1.45;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-brochure img,
+  .print-brochure .print-badge,
+  .print-brochure .print-spec {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .print-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 8px;
+    border-bottom: 3px solid #064e3b;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .print-logo {
+    display: block;
+    height: 13mm;
+    width: auto;
+  }
+
+  .print-brand-sub {
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    color: #065f46;
+    margin: 0 0 0 2px;
+  }
+
+  .print-contact p {
+    white-space: nowrap;
+  }
+
+  .print-contact {
+    text-align: right;
+    font-size: 8.5pt;
+    color: #1e293b;
+  }
+
+  .print-contact p {
+    margin: 0 0 1px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+  }
+
+  .print-icon {
+    width: 11px;
+    height: 11px;
+    display: inline-block;
+    vertical-align: -1px;
+    color: #065f46;
+    flex-shrink: 0;
+  }
+
+  .print-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 16px;
+    margin-top: 10px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 3px;
+  }
+
+  .print-badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    background: #064e3b;
+    color: #ffffff;
+    font-size: 8pt;
+    font-weight: 600;
+  }
+
+  .print-meta {
+    font-size: 8.5pt;
+    color: #475569;
+  }
+
+  .print-title {
+    font-size: 19pt;
+    font-weight: 700;
+    color: #020617;
+    margin: 0;
+  }
+
+  .print-address {
+    margin: 2px 0 0;
+    font-size: 9.5pt;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .print-price {
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .print-price-label {
+    margin: 0;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    color: #475569;
+  }
+
+  .print-price-value {
+    margin: 0;
+    font-size: 20pt;
+    font-weight: 800;
+    color: #064e3b;
+    white-space: nowrap;
+  }
+
+  .print-photos {
+    margin-top: 9px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-hero img {
+    display: block;
+    width: 100%;
+    height: 44mm;
+    object-fit: cover;
+    border-radius: 6px;
+  }
+
+  .print-strip {
+    display: grid;
+    gap: 4px;
+    margin-top: 4px;
+  }
+
+  .print-strip-item img {
+    display: block;
+    width: 100%;
+    height: 18mm;
+    object-fit: cover;
+    border-radius: 4px;
+  }
+
+  .print-section {
+    margin-top: 7px;
+  }
+
+  .print-section h2 {
+    font-size: 12pt;
+    font-weight: 700;
+    color: #064e3b;
+    margin: 0 0 5px;
+    padding-bottom: 2px;
+    border-bottom: 1px solid #d1fae5;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .print-specs {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 5px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-spec {
+    background: #f0fdf4;
+    border: 1px solid #d1fae5;
+    border-radius: 6px;
+    padding: 4px 8px;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-spec-label {
+    margin: 0;
+    font-size: 7.5pt;
+    color: #475569;
+  }
+
+  .print-spec-value {
+    margin: 1px 0 0;
+    font-size: 10pt;
+    font-weight: 700;
+    color: #020617;
+  }
+
+  .print-features {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 2px 16px;
+  }
+
+  .print-features li {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    color: #1e293b;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-features .print-icon {
+    margin-top: 3px;
+    color: #047857;
+  }
+
+  .print-description {
+    margin: 0;
+    font-size: 9.5pt;
+    line-height: 1.4;
+    white-space: pre-line;
+    color: #1e293b;
+    orphans: 3;
+    widows: 3;
+  }
+
+  .print-floorplan-section {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .print-floorplan {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-floorplan img {
+    display: block;
+    max-width: 100%;
+    max-height: 200mm;
+    margin: 0 auto;
+  }
+
+  .print-footer {
+    margin-top: 10px;
+    padding-top: 6px;
+    border-top: 2px solid #064e3b;
+    font-size: 8.5pt;
+    color: #334155;
+    text-align: center;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .print-footer p {
+    margin: 0 0 1px;
+  }
+
+  .print-footer-brand {
+    color: #064e3b;
+  }
+
+  .print-disclaimer {
+    font-size: 7.5pt;
+    font-style: italic;
+    color: #64748b;
+    margin-top: 2px !important;
+  }
+}
