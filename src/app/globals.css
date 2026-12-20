@@ -39,9 +39,17 @@ h1, h2, h3, h4, h5, h6 {
   z-index: -1;
   border-radius: 4px;
 }
-/* Print-only A4 property brochure (hidden on screen) */
+/* Print-only A4 property brochure.
+   On screen it is kept off-screen (NOT display:none) so the browser still loads and
+   decodes every brochure photo before the visitor presses Print. */
 .print-brochure {
-  display: none;
+  position: absolute;
+  left: -20000px;
+  top: 0;
+  width: 186mm;
+  visibility: hidden;
+  pointer-events: none;
+  z-index: -1;
 }
 
 @media print {
@@ -50,7 +58,6 @@ h1, h2, h3, h4, h5, h6 {
     margin: 12mm;
   }
 
-  /* Only restyle printing on property detail pages */
   body:has(.property-detail-page) {
     background: #ffffff !important;
     color: #0f172a !important;
@@ -58,7 +65,7 @@ h1, h2, h3, h4, h5, h6 {
     print-color-adjust: exact;
   }
 
-  /* Hide all website chrome so the printout is a clean office property sheet */
+  /* Hide all website chrome so the printout is a clean office brochure */
   body:has(.property-detail-page) > header,
   body:has(.property-detail-page) > footer,
   body:has(.property-detail-page) .property-detail-page,
@@ -68,6 +75,12 @@ h1, h2, h3, h4, h5, h6 {
 
   body:has(.property-detail-page) .print-brochure {
     display: block !important;
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: auto !important;
+    visibility: visible !important;
+    z-index: auto !important;
     color: #0f172a;
     background: #ffffff;
     font-size: 10pt;
@@ -77,61 +90,12 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .print-brochure img,
-  .print-brochure .print-badge,
-  .print-brochure .print-spec {
+  .print-brochure .pb-badge,
+  .print-brochure .pb-spec,
+  .print-brochure .pb-cover-cta,
+  .print-brochure .pb-features-box {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
-  }
-
-  .print-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    padding-bottom: 8px;
-    border-bottom: 3px solid #064e3b;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .print-brand {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 3px;
-  }
-
-  .print-logo {
-    display: block;
-    height: 13mm;
-    width: auto;
-  }
-
-  .print-brand-sub {
-    font-size: 8pt;
-    text-transform: uppercase;
-    letter-spacing: 0.16em;
-    font-weight: 700;
-    color: #065f46;
-    margin: 0 0 0 2px;
-  }
-
-  .print-contact p {
-    white-space: nowrap;
-  }
-
-  .print-contact {
-    text-align: right;
-    font-size: 8.5pt;
-    color: #1e293b;
-  }
-
-  .print-contact p {
-    margin: 0 0 1px;
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 5px;
   }
 
   .print-icon {
@@ -143,202 +107,422 @@ h1, h2, h3, h4, h5, h6 {
     flex-shrink: 0;
   }
 
-  .print-title-row {
+  /* Pages 2+ start on a fresh sheet */
+  .pb-page {
+    break-before: page;
+    page-break-before: always;
+  }
+
+  .pb-page:first-child {
+    break-before: auto;
+    page-break-before: auto;
+  }
+
+  /* ---------- Page 1: Front cover ---------- */
+  .pb-cover {
+    display: flex;
+    flex-direction: column;
+    height: 270mm;
+    max-height: 270mm;
+    overflow: hidden;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .pb-cover-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 0 1mm 3.5mm;
+    border-bottom: 3px solid #064e3b;
+  }
+
+  .pb-brand {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .pb-cover-logo {
+    display: block;
+    height: 15mm;
+    width: auto;
+  }
+
+  .pb-brand-sub {
+    font-size: 8.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    font-weight: 700;
+    color: #065f46;
+    margin: 0 0 0 2px;
+  }
+
+  .pb-cover-contact {
+    text-align: right;
+    font-size: 9pt;
+    color: #1e293b;
+  }
+
+  .pb-cover-contact p {
+    margin: 0 0 1px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .pb-cover-hero {
+    margin-top: 5mm;
+    border: 1px solid #d1fae5;
+    border-radius: 8px;
+    padding: 2mm;
+    background: #ffffff;
+  }
+
+  .pb-cover-hero img {
+    display: block;
+    width: 100%;
+    height: 128mm;
+    object-fit: cover;
+    object-position: center;
+    border-radius: 5px;
+  }
+
+  .pb-cover-info {
+    margin-top: 5mm;
+  }
+
+  .pb-badges {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 2mm;
+  }
+
+  .pb-badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 999px;
+    background: #064e3b;
+    color: #ffffff;
+    font-size: 9pt;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .pb-meta {
+    font-size: 9pt;
+    color: #475569;
+  }
+
+  .pb-cover-title-row {
     display: flex;
     justify-content: space-between;
     align-items: flex-end;
     gap: 16px;
-    margin-top: 10px;
-    break-inside: avoid;
-    page-break-inside: avoid;
   }
 
-  .print-badges {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 3px;
-  }
-
-  .print-badge {
-    display: inline-block;
-    padding: 2px 10px;
-    border-radius: 999px;
-    background: #064e3b;
-    color: #ffffff;
-    font-size: 8pt;
-    font-weight: 600;
-  }
-
-  .print-meta {
-    font-size: 8.5pt;
-    color: #475569;
-  }
-
-  .print-title {
-    font-size: 19pt;
+  .pb-cover-title {
+    font-size: 24pt;
+    line-height: 1.1;
     font-weight: 700;
     color: #020617;
     margin: 0;
   }
 
-  .print-address {
-    margin: 2px 0 0;
-    font-size: 9.5pt;
+  .pb-cover-address {
+    margin: 1.5mm 0 0;
+    font-size: 10.5pt;
     color: #334155;
     display: flex;
     align-items: center;
     gap: 5px;
   }
 
-  .print-price {
+  .pb-cover-price {
     text-align: right;
     flex-shrink: 0;
+    padding: 2mm 4mm;
+    border-left: 3px solid #064e3b;
+    background: #f0fdf4;
+    border-radius: 0 6px 6px 0;
   }
 
-  .print-price-label {
+  .pb-price-label {
     margin: 0;
     font-size: 8pt;
     text-transform: uppercase;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.08em;
     font-weight: 600;
     color: #475569;
   }
 
-  .print-price-value {
+  .pb-price-value {
     margin: 0;
-    font-size: 20pt;
+    font-size: 24pt;
+    line-height: 1.1;
     font-weight: 800;
     color: #064e3b;
     white-space: nowrap;
   }
 
-  .print-photos {
-    margin-top: 9px;
-    break-inside: avoid;
-    page-break-inside: avoid;
-  }
-
-  .print-hero img {
-    display: block;
-    width: 100%;
-    height: 44mm;
-    object-fit: cover;
-    border-radius: 6px;
-  }
-
-  .print-strip {
-    display: grid;
-    gap: 4px;
-    margin-top: 4px;
-  }
-
-  .print-strip-item img {
-    display: block;
-    width: 100%;
-    height: 18mm;
-    object-fit: cover;
-    border-radius: 4px;
-  }
-
-  .print-section {
-    margin-top: 7px;
-  }
-
-  .print-section h2 {
-    font-size: 12pt;
-    font-weight: 700;
-    color: #064e3b;
-    margin: 0 0 5px;
-    padding-bottom: 2px;
-    border-bottom: 1px solid #d1fae5;
-    break-after: avoid;
-    page-break-after: avoid;
-  }
-
-  .print-specs {
+  .pb-specs {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    gap: 5px;
+    gap: 2mm;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  .print-spec {
+  .pb-cover-specs {
+    margin-top: 5mm;
+  }
+
+  .pb-spec {
     background: #f0fdf4;
     border: 1px solid #d1fae5;
     border-radius: 6px;
-    padding: 4px 8px;
+    padding: 1.8mm 3mm;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  .print-spec-label {
+  .pb-spec-label {
     margin: 0;
     font-size: 7.5pt;
     color: #475569;
   }
 
-  .print-spec-value {
-    margin: 1px 0 0;
-    font-size: 10pt;
+  .pb-spec-value {
+    margin: 0.5mm 0 0;
+    font-size: 10.5pt;
     font-weight: 700;
     color: #020617;
   }
 
-  .print-features {
+  .pb-cover-cta {
+    margin-top: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 3.5mm 5mm;
+    border-radius: 6px;
+    background: #064e3b;
+    color: #ffffff;
+  }
+
+  .pb-cover-cta-title {
+    font-size: 12pt;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .pb-cover-cta-bits {
+    font-size: 9.5pt;
+    text-align: right;
+  }
+
+  /* ---------- Running header (pages 2+) ---------- */
+  .pb-runhead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 2.5mm;
+    border-bottom: 2px solid #064e3b;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .pb-runhead-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .pb-runhead-logo {
+    display: block;
+    height: 9mm;
+    width: auto;
+  }
+
+  .pb-runhead-sub {
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.16em;
+    font-weight: 700;
+    color: #065f46;
+  }
+
+  .pb-runhead-prop {
+    text-align: right;
+  }
+
+  .pb-runhead-title {
+    margin: 0;
+    font-size: 11pt;
+    font-weight: 700;
+    color: #020617;
+  }
+
+  .pb-runhead-price {
+    margin: 0;
+    font-size: 8.5pt;
+    color: #065f46;
+    font-weight: 600;
+  }
+
+  /* ---------- Page 2: details ---------- */
+  .pb-section {
+    margin-top: 6mm;
+  }
+
+  .pb-section h2,
+  .pb-gallery-heading {
+    font-size: 13pt;
+    font-weight: 700;
+    color: #064e3b;
+    margin: 0 0 3mm;
+    padding-bottom: 1.5mm;
+    border-bottom: 1px solid #d1fae5;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .pb-features-box {
+    background: #f0fdf4;
+    border: 1px solid #d1fae5;
+    border-radius: 8px;
+    padding: 4mm 5mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .pb-features-box h2 {
+    border-bottom: none;
+    padding-bottom: 0;
+  }
+
+  .pb-features {
     list-style: none;
     margin: 0;
     padding: 0;
     display: grid;
     grid-template-columns: repeat(2, 1fr);
-    gap: 2px 16px;
+    gap: 1.5mm 6mm;
   }
 
-  .print-features li {
+  .pb-features li {
     display: flex;
     align-items: flex-start;
     gap: 6px;
+    font-size: 10pt;
     color: #1e293b;
     break-inside: avoid;
     page-break-inside: avoid;
   }
 
-  .print-features .print-icon {
-    margin-top: 3px;
+  .pb-features .print-icon {
+    margin-top: 4px;
     color: #047857;
   }
 
-  .print-description {
+  .pb-description {
     margin: 0;
-    font-size: 9.5pt;
-    line-height: 1.4;
+    font-size: 10.5pt;
+    line-height: 1.65;
     white-space: pre-line;
     color: #1e293b;
     orphans: 3;
     widows: 3;
   }
 
-  .print-floorplan-section {
-    break-before: page;
-    page-break-before: always;
+  /* ---------- Photo gallery ---------- */
+  .pb-gallery-heading {
+    margin-top: 5mm;
   }
 
-  .print-floorplan {
+  .pb-gallery-grid {
+    margin-top: 5mm;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 5mm;
+  }
+
+  .pb-gallery-grid-single {
+    grid-template-columns: 1fr;
+  }
+
+  .pb-gallery-card {
+    margin: 0;
     break-inside: avoid;
     page-break-inside: avoid;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 1.5mm;
+    background: #ffffff;
   }
 
-  .print-floorplan img {
+  .pb-gallery-card img {
     display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+  }
+
+  .pb-gallery-grid-single .pb-gallery-card img {
+    max-height: 220mm;
+    width: auto;
     max-width: 100%;
-    max-height: 200mm;
     margin: 0 auto;
   }
 
-  .print-footer {
-    margin-top: 10px;
-    padding-top: 6px;
+  .pb-gallery-card figcaption {
+    margin-top: 1mm;
+    font-size: 7.5pt;
+    color: #64748b;
+    text-align: right;
+  }
+
+  /* ---------- Floorplan ---------- */
+  .pb-floorplan {
+    margin-top: 4mm;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    text-align: center;
+  }
+
+  .pb-floorplan img {
+    display: block;
+    max-width: 100%;
+    max-height: 205mm;
+    margin: 0 auto;
+    object-fit: contain;
+  }
+
+  .pb-floorplan-note {
+    margin: 2mm 0 0;
+    font-size: 8pt;
+    color: #64748b;
+    text-align: center;
+    font-style: italic;
+  }
+
+  /* ---------- Footer ---------- */
+  .pb-footer {
+    margin-top: 6mm;
+    padding-top: 3mm;
     border-top: 2px solid #064e3b;
     font-size: 8.5pt;
     color: #334155;
@@ -347,18 +531,22 @@ h1, h2, h3, h4, h5, h6 {
     page-break-inside: avoid;
   }
 
-  .print-footer p {
+  .pb-floorplan-page .pb-footer {
+    margin-top: 5mm;
+  }
+
+  .pb-footer p {
     margin: 0 0 1px;
   }
 
-  .print-footer-brand {
+  .pb-footer-brand {
     color: #064e3b;
   }
 
-  .print-disclaimer {
+  .pb-disclaimer {
     font-size: 7.5pt;
     font-style: italic;
     color: #64748b;
-    margin-top: 2px !important;
+    margin-top: 1mm !important;
   }
 }
